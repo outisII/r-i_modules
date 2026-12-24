@@ -15,5 +15,15 @@
     "icon": "🛠️",
     "iconImg": "",
     "passHash": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3"
+  },
+  {
+    "title": "MediaForge (Audio editing tool)",
+    "category": "Audio",
+    "type": "file",
+    "file": "MediaForge by Lift R&I (Electrical).html",
+    "url": "",
+    "icon": "🛠️",
+    "iconImg": "icons/1798088433202_93299ecf-87e3-4f4f-a4a4-0954f1cd1319.webp",
+    "passHash": ""
   }
 ]
