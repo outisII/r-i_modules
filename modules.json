@@ -25,5 +25,15 @@
     "icon": "🛠️",
     "iconImg": "icons/1798088433202_93299ecf-87e3-4f4f-a4a4-0954f1cd1319.webp",
     "passHash": ""
+  },
+  {
+    "title": "Site feedback intelligence",
+    "category": "Report",
+    "type": "link",
+    "file": "",
+    "url": "https://script.google.com/macros/s/AKfycbwvViT466xUqUScAZgfDcX_fNKSca8Dl7bKTpS5DPOqop_FJbBWLkOKx7HqJWIrj4-Q4g/exec",
+    "icon": "🛠️",
+    "iconImg": "",
+    "passHash": "a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3"
   }
 ]
