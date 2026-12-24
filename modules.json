@@ -68,5 +68,15 @@
     "icon": "⚙️",
     "iconImg": "",
     "passHash": ""
+  },
+  {
+    "title": "Service - WCRM Dashboard",
+    "category": "Report",
+    "type": "file",
+    "file": "ASS WCRM Report Dashboard.html",
+    "url": "",
+    "icon": "🛠️",
+    "iconImg": "",
+    "passHash": ""
   }
 ]
