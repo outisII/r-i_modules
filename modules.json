@@ -2,9 +2,12 @@
   {
     "title": "COP Display Studio",
     "category": "Display Apps",
+    "type": "file",
+    "file": "COP Display Studio-WLift.html",
+    "url": "",
     "icon": "🖥️",
-    "iconImg": "icons/1798087717829_Gemini_Generated_Image_000467c7859d2882.jpeg",
-    "file": "COP Display Studio-WLift.html"
+    "iconImg": "icons/1798089139797_77bc1f5a-0abf-4b46-93c0-b888d2e4f07b.webp",
+    "passHash": ""
   },
   {
     "title": "AVR Report",
