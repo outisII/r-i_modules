@@ -1,0 +1,2461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lift Fault &amp; Service Report</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) for binary .xls/.xlsx parsing & multi-sheet export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Chart.js 4.4.3 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            brand: { DEFAULT: '#0B5CAD', dark: '#084785', light: '#EFF6FF', border: '#BFDBFE' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #F8FAFC; color: #0F172A; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
+    .sticky-th th { position: sticky; top: 0; z-index: 10; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .drop-active { border-color: #0B5CAD !important; background-color: #EFF6FF !important; }
+    .tab-btn-active { color: #0B5CAD; border-bottom-color: #0B5CAD; font-weight: 600; }
+    .backdrop { background: rgba(15, 23, 42, 0.38); backdrop-filter: blur(2px); }
+    @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    .drawer-panel { animation: slideInRight 0.18s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { width: 32px; height: 32px; border: 3px solid #E2E8F0; border-top-color: #0B5CAD; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+      .card { break-inside: avoid; box-shadow: none !important; border-color: #CBD5E1 !important; }
+      main { max-width: 100% !important; padding: 0 !important; }
+      #tab-overview { display: block !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- ==================== GLOBAL TOP BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Left: Icon + Title + Date Range Pill + Subtitle -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B5CAD] text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+            <line x1="12" y1="3" x2="12" y2="21"></line>
+            <path d="M8 10l-1.5 1.5L8 13M16 10l1.5 1.5L16 13"></path>
+          </svg>
+        </div>
+        <div class="min-w-0 leading-tight">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Lift Fault &amp; Service Report</h1>
+            <span id="headerRangeBadge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-[#0B5CAD] border border-blue-200"></span>
+          </div>
+          <p class="text-[11px] text-slate-500 truncate">Operational Fault, Spare Parts, SLA &amp; Technician Analytics</p>
+        </div>
+      </div>
+
+      <!-- Right: Action Buttons (Post-import only) -->
+      <div id="headerActions" class="hidden no-print flex flex-wrap items-center gap-1.5">
+        <button onclick="openQualityModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition cursor-pointer" title="Data Quality &amp; Cleaning Log">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          <span id="qualityPillText">Data Quality &middot; 0 notes</span>
+        </button>
+        <button onclick="openImportModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Import / Append</span>
+        </button>
+        <button onclick="exportCleanXlsx()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white text-xs font-semibold transition cursor-pointer shadow-sm">
+          <span>Export .xlsx</span>
+        </button>
+        <button onclick="exportCleanCsv()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer">CSV</button>
+        <button onclick="window.print()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer">Print PDF</button>
+        <button onclick="clearAllData()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold transition cursor-pointer">Clear</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== STRICT EMPTY INITIAL STATE ==================== -->
+  <main id="emptyStateView" class="flex-1 flex items-center justify-center p-4 sm:p-8">
+    <div class="w-full max-w-xl card p-6 sm:p-8">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-[#0B5CAD] mx-auto flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">Import Fault &amp; Service Data</h2>
+        <p class="text-sm text-slate-500 mt-1">Upload a WCRM / field service export or paste raw rows. Zero data is shown until imported.</p>
+      </div>
+
+      <div id="emptyDropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center transition cursor-pointer hover:border-[#0B5CAD] hover:bg-blue-50/40" onclick="document.getElementById('emptyFileInput').click()">
+        <input id="emptyFileInput" type="file" accept=".xls,.xlsx,.csv,.tsv,.html,.htm" class="hidden" onchange="handleFileSelect(event, 'replace')" />
+        <p class="text-sm font-semibold text-slate-800">Drag &amp; drop your file here, or <span class="text-[#0B5CAD] underline">browse</span></p>
+        <p class="text-xs text-slate-500 mt-1">Supports <span class="font-medium text-slate-700">.xls</span> (HTML-table &amp; binary), <span class="font-medium text-slate-700">.xlsx</span>, <span class="font-medium text-slate-700">.csv</span>, <span class="font-medium text-slate-700">.tsv</span>, <span class="font-medium text-slate-700">.html</span></p>
+      </div>
+
+      <div class="mt-4 flex items-center justify-center">
+        <button onclick="openPasteModal('replace')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition cursor-pointer">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          Paste Raw Table / Excel Text
+        </button>
+      </div>
+
+      <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Parses HTML-table .xls, Excel &amp; CSV/TSV</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Keeps mobile leading zeros &amp; attachment links</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Computes TAT, SLA, repeat lifts &amp; error codes</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>100% browser-local privacy (no uploads)</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== POST-IMPORT DASHBOARD ==================== -->
+  <div id="dashboardView" class="hidden flex-1 flex flex-col">
+
+    <!-- Row 2: Compact Filter Strip -->
+    <section class="no-print bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5">
+      <div class="max-w-[1600px] mx-auto space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="dateFieldSelect" onchange="applyFilters()" aria-label="Date Field" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 cursor-pointer">
+              <option value="_createdKey">Created Date</option>
+              <option value="_endKey">End Date</option>
+            </select>
+            <input id="fromDateInput" type="date" onchange="applyFilters()" aria-label="From Date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+            <input id="toDateInput" type="date" onchange="applyFilters()" aria-label="To Date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800" />
+            <button id="dateAllBtn" onclick="clearDateFilter()" class="px-2.5 py-1.5 rounded-lg bg-[#0B5CAD] text-white border border-[#0B5CAD] text-xs font-semibold cursor-pointer">All</button>
+            <div class="flex items-center gap-1 pl-1.5 border-l border-slate-200">
+              <span class="text-[11px] text-slate-500 hidden sm:inline">Aging Ref:</span>
+              <select id="agingRefSelect" onchange="onAgingRefChange()" aria-label="Aging Reference Date" class="px-2 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs font-medium text-slate-800 cursor-pointer">
+                <option value="latest">Latest in File</option>
+                <option value="today">Today</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="resetFiltersBtn" onclick="resetAllFilters()" class="hidden px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer">Reset Filters</button>
+            <span id="filterCounterBadge" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold tabular-nums whitespace-nowrap">Showing 0 of 0 jobs</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-12 gap-1.5 pt-1.5 border-t border-slate-100">
+          <div class="col-span-2 sm:col-span-3 lg:col-span-3 relative">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="searchInput" type="text" oninput="applyFiltersDebounced()" placeholder="Search service no, project, lift ID, part, problem, tech..." class="w-full pl-8 pr-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+          </div>
+          <div class="lg:col-span-2">
+            <select id="areaFilter" onchange="applyFilters()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer"><option value="ALL">Area: All</option></select>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="serviceTypeFilter" onchange="applyFilters()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer"><option value="ALL">Service Type: All</option></select>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="problemTypeFilter" onchange="applyFilters()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer"><option value="ALL">Problem Type: All</option></select>
+          </div>
+          <div class="lg:col-span-1">
+            <select id="statusFilter" onchange="applyFilters()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer">
+              <option value="ALL">Status: All</option>
+              <option value="Completed">Completed</option>
+              <option value="Open">Open</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="satFilter" onchange="applyFilters()" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer">
+              <option value="ALL">Satisfaction: All</option>
+              <option value="Satisfied">Satisfied</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Dissatisfied">Dissatisfied</option>
+              <option value="Unrated">Unrated</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active Cross-Filter Chips -->
+        <div id="crossFilterStrip" class="hidden flex-wrap items-center gap-1.5 pt-1 text-[11px]"></div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs (6 Informative Tabs) -->
+    <nav class="no-print bg-white border-b border-slate-200 px-4 sm:px-6 overflow-x-auto">
+      <div class="max-w-[1600px] mx-auto flex items-center gap-1 min-w-max">
+        <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn tab-btn-active px-3.5 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Overview</button>
+        <button data-tab="faults" onclick="switchTab('faults')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Faults &amp; Parts</button>
+        <button data-tab="repeats" onclick="switchTab('repeats')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Repeat Lifts</button>
+        <button data-tab="backlog" onclick="switchTab('backlog')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Open Backlog &amp; SLA</button>
+        <button data-tab="techs" onclick="switchTab('techs')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Technicians</button>
+        <button data-tab="records" onclick="switchTab('records')" class="tab-btn px-3.5 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Job Records</button>
+      </div>
+    </nav>
+
+    <!-- ==================== TAB PANES ==================== -->
+    <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-5">
+
+      <!-- ==================== TAB 1: OVERVIEW ==================== -->
+      <section id="tab-overview" class="tab-pane space-y-5">
+        <!-- 8 KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Total Jobs</p>
+            <p id="kpiTotalJobs" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">0</p>
+            <p id="kpiTotalJobsSub" class="text-[11px] text-slate-500 mt-1">0 Lift IDs &middot; 0 projects</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Completed Jobs</p>
+            <p id="kpiCompleted" class="text-2xl sm:text-3xl font-bold text-[#059669] tabular-nums mt-1">0</p>
+            <p id="kpiCompletedSub" class="text-[11px] text-slate-500 mt-1">0% &middot; Median TAT —</p>
+          </div>
+          <div id="kpiOpenCard" onclick="switchTab('backlog')" class="card p-4 cursor-pointer hover:border-amber-300 transition">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Open / Pending</p>
+            <p id="kpiOpen" class="text-2xl sm:text-3xl font-bold text-[#D97706] tabular-nums mt-1">0</p>
+            <p id="kpiOpenSub" class="text-[11px] text-slate-500 mt-1">0 aged &gt; 7d &rarr;</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Callback Jobs</p>
+            <p id="kpiCallbacks" class="text-2xl sm:text-3xl font-bold text-[#DC2626] tabular-nums mt-1">0</p>
+            <p id="kpiCallbacksSub" class="text-[11px] text-slate-500 mt-1">0% of filtered jobs</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Routine Services</p>
+            <p id="kpiRoutine" class="text-2xl sm:text-3xl font-bold text-[#0B5CAD] tabular-nums mt-1">0</p>
+            <p id="kpiRoutineSub" class="text-[11px] text-slate-500 mt-1">0% of filtered jobs</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">SLA &le; 24h</p>
+            <p id="kpiSla24" class="text-2xl sm:text-3xl font-bold text-[#7C3AED] tabular-nums mt-1">0%</p>
+            <p id="kpiSla24Sub" class="text-[11px] text-slate-500 mt-1">&le;48h: 0% &middot; Mean —</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Spare Parts Flagged</p>
+            <p id="kpiParts" class="text-2xl sm:text-3xl font-bold text-slate-900 tabular-nums mt-1">0</p>
+            <p id="kpiPartsSub" class="text-[11px] text-slate-500 mt-1">0 unique part types</p>
+          </div>
+          <div class="card p-4">
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Satisfaction</p>
+            <p id="kpiSat" class="text-2xl sm:text-3xl font-bold text-[#059669] tabular-nums mt-1">0%</p>
+            <p id="kpiSatSub" class="text-[11px] text-slate-500 mt-1">0 rated &middot; 0 mod/dissat</p>
+          </div>
+        </div>
+
+        <!-- Executive Insights Strip (4 dynamic cards) -->
+        <div id="insightsStrip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+        <!-- Daily Volume + Service Type Mix -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-8 card p-4 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Daily Job Volume Trend</h3>
+                <p class="text-[11px] text-slate-500">Stacked daily count with 7-day rolling average line</p>
+              </div>
+              <div class="no-print inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                <button id="trendModeStatusBtn" onclick="setTrendMode('status')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Completed vs Open</button>
+                <button id="trendModeTypeBtn" onclick="setTrendMode('type')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">By Service Type</button>
+              </div>
+            </div>
+            <div class="relative h-64 w-full">
+              <canvas id="dailyTrendChart"></canvas>
+              <div id="dailyTrendEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No dated jobs in current filter.</div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-4 card p-4 flex flex-col">
+            <div class="mb-2">
+              <h3 class="text-sm font-bold text-slate-900">Service Type Mix</h3>
+              <p class="text-[11px] text-slate-500">Distribution by service category</p>
+            </div>
+            <div class="relative h-64 w-full">
+              <canvas id="serviceTypeChart"></canvas>
+              <div id="serviceTypeEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No jobs in current filter.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Area Volume + TAT Buckets -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card p-4">
+            <div class="mb-3">
+              <h3 class="text-sm font-bold text-slate-900">Volume by Area</h3>
+              <p class="text-[11px] text-slate-500">Click any bar to cross-filter by Area</p>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="areaBarChart"></canvas>
+              <div id="areaBarEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No jobs in current filter.</div>
+            </div>
+          </div>
+          <div class="card p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Resolution Time (TAT) Buckets</h3>
+                <p id="tatNote" class="text-[11px] text-slate-500">Completed jobs turnaround time</p>
+              </div>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="tatBucketChart"></canvas>
+              <div id="tatBucketEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No completed jobs with valid TAT.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Area Performance Scorecard Table -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900">Area Performance Scorecard</h3>
+            <p class="text-[11px] text-slate-500">Click column headers to sort &bull; Click any row to cross-filter that Area</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-semibold border-b border-slate-200 select-none">
+                <tr>
+                  <th onclick="sortArea('area')" class="px-4 py-2.5 cursor-pointer hover:bg-slate-100">Area</th>
+                  <th onclick="sortArea('total')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Total</th>
+                  <th onclick="sortArea('routine')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Routine</th>
+                  <th onclick="sortArea('callback')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-rose-700">Callback</th>
+                  <th onclick="sortArea('cbPct')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Callback %</th>
+                  <th onclick="sortArea('completed')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Completed</th>
+                  <th onclick="sortArea('open')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-amber-700">Open</th>
+                  <th onclick="sortArea('open7')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-rose-700">Open &gt;7d</th>
+                  <th onclick="sortArea('medTat')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Median TAT (h)</th>
+                  <th onclick="sortArea('meanTat')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Mean TAT (h)</th>
+                  <th onclick="sortArea('sla24Pct')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">&le;24h %</th>
+                  <th onclick="sortArea('parts')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Named Parts</th>
+                  <th onclick="sortArea('satPct')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100">Rated / Sat %</th>
+                </tr>
+              </thead>
+              <tbody id="areaScorecardBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: FAULTS & PARTS ==================== -->
+      <section id="tab-faults" class="tab-pane hidden space-y-5">
+        <div class="card p-3 flex flex-wrap items-center gap-4 text-xs font-medium text-slate-700">
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="chkExclOthersParts" type="checkbox" checked onchange="renderFaultsTab()" class="rounded text-[#0B5CAD]" />
+            <span>Exclude &ldquo;Others&rdquo; &amp; Blank Parts</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="chkExclRoutineProbs" type="checkbox" checked onchange="renderFaultsTab()" class="rounded text-[#0B5CAD]" />
+            <span>Exclude &ldquo;Routine Service&rdquo; &amp; &ldquo;Others&rdquo; Problems</span>
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer">
+            <input id="chkSplitProbs" type="checkbox" checked onchange="renderFaultsTab()" class="rounded text-[#0B5CAD]" />
+            <span>Split Comma-Separated Problem Tags</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Top 15 Faulty Spare Parts</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Click any bar to filter Job Records</p>
+            <div class="relative h-80 w-full"><canvas id="topPartsChart"></canvas></div>
+          </div>
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Top 15 Expert Found Problems</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Case-normalized &bull; Click any bar to filter Job Records</p>
+            <div class="relative h-80 w-full"><canvas id="topProblemsChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Lift Problem Type</h3>
+            <p class="text-[11px] text-slate-500 mb-2">Electrical vs Mechanical vs Both</p>
+            <div class="relative h-56 w-full"><canvas id="probTypeChart"></canvas></div>
+          </div>
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">By Lift Capacity (KG)</h3>
+            <p class="text-[11px] text-slate-500 mb-2">Job volume &amp; Callback %</p>
+            <div class="relative h-56 w-full"><canvas id="capacityChart"></canvas></div>
+          </div>
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">By Stops / Opening</h3>
+            <p class="text-[11px] text-slate-500 mb-2">Distribution across lift heights</p>
+            <div class="relative h-56 w-full"><canvas id="stopsChart"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Controller Error Codes Panel -->
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Controller Error Codes Detected</h3>
+              <p class="text-[11px] text-slate-500">Auto-extracted &amp; normalized from Expert Found Problem (click any card to filter Jobs)</p>
+            </div>
+            <span id="errorCodeCountBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">0 codes</span>
+          </div>
+          <div id="errorCodesGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2.5"></div>
+        </div>
+
+        <!-- Side-by-side Tables -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200"><h3 class="text-sm font-bold text-slate-900">Faulty Spare Parts Summary</h3></div>
+            <div class="overflow-x-auto max-h-96">
+              <table class="w-full text-left border-collapse text-xs sticky-th">
+                <thead class="text-slate-600 uppercase text-[10px] font-semibold">
+                  <tr>
+                    <th class="px-4 py-2">Spare Part</th>
+                    <th class="px-3 py-2 text-right">Count</th>
+                    <th class="px-3 py-2 text-right">Share %</th>
+                    <th class="px-3 py-2 text-right">Callback %</th>
+                    <th class="px-3 py-2 text-right">Open</th>
+                    <th class="px-3 py-2 text-right">Median TAT</th>
+                  </tr>
+                </thead>
+                <tbody id="partsTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200"><h3 class="text-sm font-bold text-slate-900">Expert Found Problems Summary</h3></div>
+            <div class="overflow-x-auto max-h-96">
+              <table class="w-full text-left border-collapse text-xs sticky-th">
+                <thead class="text-slate-600 uppercase text-[10px] font-semibold">
+                  <tr>
+                    <th class="px-4 py-2">Problem</th>
+                    <th class="px-3 py-2 text-right">Count</th>
+                    <th class="px-3 py-2 text-right">Share %</th>
+                    <th class="px-3 py-2 text-right">Callback %</th>
+                    <th class="px-3 py-2 text-right">Open</th>
+                    <th class="px-3 py-2 text-right">Median TAT</th>
+                  </tr>
+                </thead>
+                <tbody id="problemsTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: REPEAT LIFTS ==================== -->
+      <section id="tab-repeats" class="tab-pane hidden space-y-5">
+        <div class="card p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 font-semibold">
+              <button id="repModeCbBtn" onclick="setRepeatMode('cb')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Callbacks Only</button>
+              <button id="repModeAllBtn" onclick="setRepeatMode('all')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">All Jobs</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-slate-500">Min Jobs:</span>
+              <select id="repMinSelect" onchange="renderRepeatsTab()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold cursor-pointer">
+                <option value="2" selected>&ge; 2</option>
+                <option value="3">&ge; 3</option>
+                <option value="5">&ge; 5</option>
+                <option value="10">&ge; 10</option>
+              </select>
+            </div>
+            <div class="inline-flex rounded-lg bg-slate-100 p-0.5 font-semibold">
+              <button id="repKeyLiftBtn" onclick="setRepeatKey('liftId')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">By Lift ID</button>
+              <button id="repKeyProjBtn" onclick="setRepeatKey('project')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">By Project (Blank IDs)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Repeat Lifts</p><p id="repKpiCount" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Total Repeat Jobs</p><p id="repKpiJobs" class="text-2xl font-bold text-[#DC2626] tabular-nums mt-1">0</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">% Callbacks from Repeats</p><p id="repKpiCbShare" class="text-2xl font-bold text-[#D97706] tabular-nums mt-1">0%</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Jobs Missing Lift ID</p><p id="repKpiMissing" class="text-2xl font-bold text-slate-700 tabular-nums mt-1">0</p></div>
+        </div>
+
+        <div class="card p-4">
+          <h3 class="text-sm font-bold text-slate-900">Top 15 Repeat-Breakdown Lifts</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Stacked by Problem Type</p>
+          <div class="relative h-80 w-full"><canvas id="repeatLiftsChart"></canvas></div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900">Chronic / Repeat Lifts Watchlist</h3>
+            <p class="text-[11px] text-slate-500">Click any row to view chronological service history in the side drawer</p>
+          </div>
+          <div class="overflow-x-auto max-h-[500px]">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th class="px-3 py-2.5">Lift ID</th>
+                  <th class="px-3 py-2.5 min-w-[180px]">Project Name</th>
+                  <th class="px-3 py-2.5">Area</th>
+                  <th class="px-3 py-2.5 text-right">Cap (KG)</th>
+                  <th class="px-3 py-2.5 text-right">Stops</th>
+                  <th class="px-3 py-2.5 text-right text-rose-700">Callbacks</th>
+                  <th class="px-3 py-2.5 text-right font-bold">Total Jobs</th>
+                  <th class="px-3 py-2.5 text-right text-amber-700">Open Now</th>
+                  <th class="px-3 py-2.5 whitespace-nowrap">Last Job</th>
+                  <th class="px-3 py-2.5 min-w-[160px]">Top Problems</th>
+                  <th class="px-3 py-2.5 min-w-[140px]">Named Faulty Parts</th>
+                  <th class="px-3 py-2.5 text-right">Median TAT (h)</th>
+                </tr>
+              </thead>
+              <tbody id="repeatTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: OPEN BACKLOG & SLA ==================== -->
+      <section id="tab-backlog" class="tab-pane hidden space-y-5">
+        <div id="agingBucketsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Open Jobs Aging by Area</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Relative to selected Aging Reference Date</p>
+            <div class="relative h-64 w-full"><canvas id="openAgingAreaChart"></canvas></div>
+          </div>
+          <div class="card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Median &amp; Mean TAT (hrs) by Service Type</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Completed jobs turnaround comparison</p>
+            <div class="relative h-64 w-full"><canvas id="slaTypeChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200"><h3 class="text-sm font-bold text-slate-900">SLA Performance by Service Type</h3></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-semibold border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Service Type</th>
+                  <th class="px-3 py-2.5 text-right">Total</th>
+                  <th class="px-3 py-2.5 text-right">Completed</th>
+                  <th class="px-3 py-2.5 text-right text-amber-700">Open</th>
+                  <th class="px-3 py-2.5 text-right">Median TAT</th>
+                  <th class="px-3 py-2.5 text-right">Mean TAT</th>
+                  <th class="px-3 py-2.5 text-right">P90 TAT</th>
+                  <th class="px-3 py-2.5 text-right">&le;24h %</th>
+                  <th class="px-3 py-2.5 text-right">&le;48h %</th>
+                  <th class="px-3 py-2.5 text-right text-rose-700">&gt;7d Count</th>
+                </tr>
+              </thead>
+              <tbody id="slaTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Open Jobs Action Table</h3>
+              <p class="text-[11px] text-slate-500">Default sorted oldest first &bull; Click any row for full job details</p>
+            </div>
+            <span id="openActionBadge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">0 open</span>
+          </div>
+          <div class="overflow-x-auto max-h-[500px]">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th class="px-3 py-2.5">Age</th>
+                  <th class="px-3 py-2.5">Service No</th>
+                  <th class="px-3 py-2.5 whitespace-nowrap">Created Date</th>
+                  <th class="px-3 py-2.5">Area</th>
+                  <th class="px-3 py-2.5">Service Type</th>
+                  <th class="px-3 py-2.5 min-w-[170px]">Project Name</th>
+                  <th class="px-3 py-2.5">Lift ID</th>
+                  <th class="px-3 py-2.5 min-w-[150px]">Problem</th>
+                  <th class="px-3 py-2.5">Faulty Part</th>
+                  <th class="px-3 py-2.5">Techs</th>
+                  <th class="px-3 py-2.5">Customer Mobile</th>
+                  <th class="px-3 py-2.5 text-center">Slip</th>
+                </tr>
+              </thead>
+              <tbody id="openActionBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex items-center justify-between text-xs text-slate-600">
+            <span id="openPageInfo">Showing 0</span>
+            <div id="openPagination" class="flex items-center gap-1"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: TECHNICIANS ==================== -->
+      <section id="tab-techs" class="tab-pane hidden space-y-5">
+        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Unique Active Techs</p><p id="tKpiUnique" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Regular Emp IDs</p><p id="tKpiReg" class="text-2xl font-bold text-[#0B5CAD] tabular-nums mt-1">0</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Contractual (C-)</p><p id="tKpiCon" class="text-2xl font-bold text-[#7C3AED] tabular-nums mt-1">0</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Total Assignments</p><p id="tKpiAssign" class="text-2xl font-bold text-slate-900 tabular-nums mt-1">0</p></div>
+          <div class="card p-4"><p class="text-[10px] font-semibold uppercase text-slate-500">Unassigned Jobs</p><p id="tKpiUnassign" class="text-2xl font-bold text-rose-600 tabular-nums mt-1">0</p></div>
+        </div>
+
+        <div class="card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="inline-flex rounded-lg bg-slate-100 p-0.5 font-semibold">
+            <button data-tcat="ALL" onclick="setTechCat('ALL')" class="tcat-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">All</button>
+            <button data-tcat="Regular" onclick="setTechCat('Regular')" class="tcat-btn px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Regular Only</button>
+            <button data-tcat="Contractual" onclick="setTechCat('Contractual')" class="tcat-btn px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Contractual (C-)</button>
+          </div>
+          <input id="techSearchInput" type="text" oninput="renderTechsTab()" placeholder="Search tech ID..." class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white text-xs w-48" />
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-8 card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Top 20 Technicians by Assignments</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Stacked by Routine / Callback / Other</p>
+            <div class="relative h-80 w-full"><canvas id="topTechChart"></canvas></div>
+          </div>
+          <div class="lg:col-span-4 card p-4">
+            <h3 class="text-sm font-bold text-slate-900">Team Size Distribution</h3>
+            <p class="text-[11px] text-slate-500 mb-3">Technicians assigned per job</p>
+            <div class="relative h-80 w-full"><canvas id="teamSizeChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200"><h3 class="text-sm font-bold text-slate-900">Technician Workload Table</h3><p class="text-[11px] text-slate-500">Click any row to filter Job Records for that technician</p></div>
+          <div class="overflow-x-auto max-h-[500px]">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th class="px-4 py-2.5">Tech ID</th>
+                  <th class="px-3 py-2.5">Category</th>
+                  <th class="px-3 py-2.5 text-right">Total Jobs</th>
+                  <th class="px-3 py-2.5 text-right">Lead (By 1)</th>
+                  <th class="px-3 py-2.5 text-right">Support (2+)</th>
+                  <th class="px-3 py-2.5 text-right">Routine</th>
+                  <th class="px-3 py-2.5 text-right text-rose-700">Callback</th>
+                  <th class="px-3 py-2.5 text-right">Other</th>
+                  <th class="px-3 py-2.5 text-right">Completed</th>
+                  <th class="px-3 py-2.5 text-right text-amber-700">Open</th>
+                  <th class="px-3 py-2.5 text-right">Median TAT</th>
+                  <th class="px-3 py-2.5 text-right">&le;24h %</th>
+                  <th class="px-3 py-2.5 text-right">Satisfied</th>
+                  <th class="px-3 py-2.5">Primary Area</th>
+                </tr>
+              </thead>
+              <tbody id="techTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 6: JOB RECORDS ==================== -->
+      <section id="tab-records" class="tab-pane hidden space-y-4">
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div id="recQuickChips" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+            <div class="flex items-center gap-1.5 text-xs text-slate-600">
+              <span>Rows:</span>
+              <select id="recPageSize" onchange="changeRecPageSize(this.value)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-medium cursor-pointer">
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="ALL">All</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[600px]">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold select-none">
+                <tr>
+                  <th onclick="sortRec('sl')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100">SL</th>
+                  <th onclick="sortRec('serviceNo')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Service No</th>
+                  <th onclick="sortRec('area')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100">Area</th>
+                  <th onclick="sortRec('projectName')" class="px-3 py-2.5 min-w-[180px] cursor-pointer hover:bg-slate-100">Project Name</th>
+                  <th onclick="sortRec('liftId')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100">Lift ID</th>
+                  <th class="px-3 py-2.5 whitespace-nowrap">Cap/Stops</th>
+                  <th onclick="sortRec('serviceType')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100">Service Type</th>
+                  <th onclick="sortRec('problemType')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100">Problem Type</th>
+                  <th class="px-3 py-2.5 min-w-[170px]">Expert Found Problem</th>
+                  <th class="px-3 py-2.5 min-w-[120px]">Faulty Part</th>
+                  <th onclick="sortRec('_createdMs')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Created</th>
+                  <th onclick="sortRec('_endMs')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">End Date</th>
+                  <th onclick="sortRec('_tatHrs')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">TAT (h)</th>
+                  <th class="px-3 py-2.5">Techs</th>
+                  <th onclick="sortRec('_satGroup')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100">Satisfaction</th>
+                  <th class="px-3 py-2.5 min-w-[130px]">Remarks</th>
+                  <th class="px-3 py-2.5 text-center">Slip</th>
+                </tr>
+              </thead>
+              <tbody id="recTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span id="recPageInfo">Showing 0 entries</span>
+            <div id="recPagination" class="flex items-center gap-1 flex-wrap"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== LOADING OVERLAY ==================== -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 z-50 backdrop items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl px-8 py-6 flex flex-col items-center gap-3">
+      <div class="spinner"></div>
+      <p id="loadingText" class="text-sm font-semibold text-slate-800">Parsing &amp; analyzing file...</p>
+      <p class="text-xs text-slate-500">100% local in your browser</p>
+    </div>
+  </div>
+
+  <!-- ==================== IMPORT / APPEND MODAL ==================== -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 backdrop items-center justify-center p-4" onclick="if(event.target===this) closeModal('importModal')">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Import or Append File</h3>
+        <button onclick="closeModal('importModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center gap-4 text-xs font-medium text-slate-700">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="impMode" value="replace" checked class="text-[#0B5CAD]" /><span>Replace current data</span></label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="radio" name="impMode" value="append" class="text-[#0B5CAD]" /><span>Append (dedupe by Service No)</span></label>
+        </div>
+        <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-[#0B5CAD] hover:bg-blue-50/40 transition cursor-pointer" onclick="document.getElementById('modalFileInput').click()">
+          <input id="modalFileInput" type="file" accept=".xls,.xlsx,.csv,.tsv,.html,.htm" class="hidden" onchange="handleModalFile(event)" />
+          <p class="text-xs font-semibold text-slate-800">Click to select .xls, .xlsx, .csv, .tsv, or .html</p>
+        </div>
+        <button onclick="closeModal('importModal'); openPasteModal(getImpMode());" class="w-full px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">Or Paste Raw Table / Excel Text</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PASTE RAW TEXT MODAL ==================== -->
+  <div id="pasteModal" class="hidden fixed inset-0 z-50 backdrop items-center justify-center p-4" onclick="if(event.target===this) closeModal('pasteModal')">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Paste Raw Table / Excel Text</h3>
+          <p class="text-[11px] text-slate-500">Tab-separated or comma-separated text copied straight from Excel or HTML report</p>
+        </div>
+        <button onclick="closeModal('pasteModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 flex-1 overflow-y-auto space-y-2">
+        <textarea id="pasteTextarea" rows="12" placeholder="Paste table rows here..." class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+        <p id="pasteError" class="hidden text-xs text-rose-600 font-medium"></p>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button onclick="closeModal('pasteModal')" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+        <button onclick="processPastedText()" class="px-4 py-1.5 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white text-xs font-semibold cursor-pointer">Parse &amp; Load</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== COLUMN MAPPING MODAL ==================== -->
+  <div id="mappingModal" class="hidden fixed inset-0 z-50 backdrop items-center justify-center p-4" onclick="if(event.target===this) closeModal('mappingModal')">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Map Columns</h3>
+          <p class="text-[11px] text-slate-500">Adjust header row or column mapping manually</p>
+        </div>
+        <button onclick="closeModal('mappingModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <div class="flex items-center gap-3 text-xs">
+          <label class="font-semibold text-slate-700">Header Row (1-based):</label>
+          <input id="manualHeaderInput" type="number" min="1" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs" onchange="rebuildMappingGrid(this.value - 1)" />
+        </div>
+        <div id="mappingGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end gap-2">
+        <button onclick="closeModal('mappingModal')" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+        <button onclick="applyManualMapping()" class="px-4 py-1.5 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white text-xs font-semibold cursor-pointer">Apply Mapping</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DATA QUALITY & CLEANING LOG MODAL ==================== -->
+  <div id="qualityModal" class="hidden fixed inset-0 z-50 backdrop items-center justify-center p-4" onclick="if(event.target===this) closeModal('qualityModal')">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Data Quality &amp; Cleaning Log</h3>
+          <p class="text-[11px] text-slate-500">Diagnostics, completeness bars &amp; parser summary</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('qualityModal'); openMappingModal();" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Map Columns</button>
+          <button onclick="closeModal('qualityModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 text-lg font-bold cursor-pointer">&times;</button>
+        </div>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1 space-y-5">
+        <div id="dqSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        <div>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-2.5">Field Completeness</h4>
+          <div id="dqCompletenessGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SIDE DRAWER (Job Detail OR Lift History) ==================== -->
+  <div id="sideDrawer" class="hidden fixed inset-0 z-50 backdrop flex justify-end" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel bg-white w-full max-w-lg h-full shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="min-w-0">
+          <p id="drawerSubtitle" class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Details</p>
+          <h3 id="drawerTitle" class="text-sm font-bold text-slate-900 mt-0.5 truncate"></h3>
+        </div>
+        <button onclick="closeDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div id="drawerBody" class="p-5 overflow-y-auto flex-1 space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-xl"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & FIELD ALIASES
+    // =========================================================================
+    const HEADER_KEYWORDS = [
+      'sl', 'service no', 'faulty spare parts', 'area', 'expert found problem',
+      'lift problem type', 'project name', 'customer mobile', 'service mobile',
+      'lift id', 'lift capacity', 'stops', 'created date', 'services end date',
+      'services type', 'satisfactory level', 'services by', 'remarks', 'attachment'
+    ];
+    const FOOTER_REGEX = /^(total\s*:?|grand\s*total|sub\s*total|showing\s+\d+|copyright|page\s+\d+)/i;
+
+    const MAPPING_FIELDS = [
+      { key: 'sl', label: 'SL', match: /^sl\b|^s\.?no\.?$/i },
+      { key: 'serviceNo', label: 'Service No', match: /service\s*no|ticket|job\s*no/i },
+      { key: 'faultyPart', label: 'Faulty Spare Parts', match: /faulty\s*spare\s*parts?|spare\s*parts?|faulty\s*part/i },
+      { key: 'area', label: 'Area', match: /^area\b|zone|region/i },
+      { key: 'problem', label: 'Expert Found Problem', match: /expert\s*found\s*problem|found\s*problem|^problem$/i },
+      { key: 'problemType', label: 'Lift Problem Type', match: /lift\s*problem\s*type|problem\s*type/i },
+      { key: 'projectName', label: 'Project Name', match: /project\s*name|party\s*name|client|organization/i },
+      { key: 'customerMobile', label: 'Customer Mobile', match: /customer\s*mobile|client\s*mobile|cust.*phone/i },
+      { key: 'serviceMobile', label: 'Service Mobile', match: /service\s*mobile|contact.*mobile/i },
+      { key: 'liftId', label: 'Lift Id', match: /lift\s*id|elevator\s*id/i },
+      { key: 'capacityKg', label: 'Lift Capacity (KG)', match: /lift\s*capacity|capacity\s*\(?kg\)?/i },
+      { key: 'stops', label: 'Stops / Opening', match: /stops|opening/i },
+      { key: 'createdDate', label: 'Created Date', match: /created\s*date|creation\s*date|open\s*date/i },
+      { key: 'endDate', label: 'Services End Date', match: /services?\s*end\s*date|end\s*date|closed?\s*date/i },
+      { key: 'serviceType', label: 'Services Type', match: /services?\s*type|job\s*type/i },
+      { key: 'satisfaction', label: 'Satisfactory Level', match: /satisfactory\s*level|satisfaction/i },
+      { key: 'remarks', label: 'Remarks', match: /remarks?|notes?/i },
+      { key: 'attachment', label: 'Attachment', match: /attachment|slip|file/i }
+    ];
+
+    const MONTH_MAP = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+    const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+    // =========================================================================
+    // STATE (STRICT EMPTY ON LOAD — NO localStorage)
+    // =========================================================================
+    let rawMatrix = [];
+    let rawLinkMatrix = [];
+    let activeHeaderIdx = 0;
+    let activeColMap = {};
+    let activeTechCols = [];
+    let detectedFormat = '';
+    let pendingPasteMode = 'replace';
+
+    let allRecords = [];
+    let filteredRecords = [];
+    let canonicalProblemMap = {};
+    let latestFileMs = Date.now();
+    let agingRefMs = Date.now();
+
+    let dqStats = {
+      format: '', rowsParsed: 0, duplicatesRemoved: 0, phonesFixed: 0,
+      negativeTatCount: 0, problemVariantsMerged: 0
+    };
+
+    let activeTab = 'overview';
+    let trendMode = 'status';
+    let repeatMode = 'cb';
+    let repeatKey = 'liftId';
+    let techCat = 'ALL';
+    let activeRecChip = 'ALL';
+    let activeAgingBucket = 'ALL';
+    let crossFilters = {}; // { area, tech, liftId, errorCode, faultyPart, problem }
+    let areaSort = { key: 'total', dir: 'desc' };
+    let recSort = { key: 'sl', dir: 'asc' };
+    let recPage = 1, recPageSize = 25;
+    let openPage = 1, openPageSize = 25;
+    let searchTimer = null;
+
+    const charts = {};
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function escapeHtml(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+    function cleanStr(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    function isSafeUrl(u) {
+      if (!u) return false;
+      const s = String(u).trim();
+      return /^https?:\/\//i.test(s);
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    function copyText(txt) {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); toast(`Copied: ${txt}`); } catch (e) { toast('Copy failed'); }
+      document.body.removeChild(ta);
+    }
+    function showModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+    function showLoading(txt) {
+      document.getElementById('loadingText').textContent = txt || 'Parsing & analyzing file...';
+      document.getElementById('loadingOverlay').classList.remove('hidden');
+      document.getElementById('loadingOverlay').classList.add('flex');
+    }
+    function hideLoading() {
+      document.getElementById('loadingOverlay').classList.add('hidden');
+      document.getElementById('loadingOverlay').classList.remove('flex');
+    }
+
+    function normalizeMobile(v) {
+      let s = cleanStr(v);
+      if (!s) return { val: '', fixed: false };
+      if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, '');
+      let d = s.replace(/[\s\-+()]/g, '');
+      if (d.startsWith('88') && d.length >= 12) d = d.slice(2);
+      let fixed = false;
+      if (/^1\d{9}$/.test(d)) { d = '0' + d; fixed = true; }
+      return { val: d || s, fixed };
+    }
+
+    function parseDateTime(v) {
+      if (v === null || v === undefined || v === '') return { ms: null, key: '', display: '' };
+      if (typeof v === 'number' && v > 1000 && v < 100000 && typeof XLSX !== 'undefined') {
+        const p = XLSX.SSF.parse_date_code(v);
+        if (p && p.y && p.m && p.d) {
+          const ms = Date.UTC(p.y, p.m - 1, p.d, p.H || 0, p.M || 0, Math.round(p.S || 0));
+          const key = `${String(p.y).padStart(4,'0')}-${String(p.m).padStart(2,'0')}-${String(p.d).padStart(2,'0')}`;
+          return { ms, key, display: fmtDateTime(p.y, p.m - 1, p.d, p.H || 0, p.M || 0) };
+        }
+      }
+      const s = cleanStr(v);
+      if (!s || s === '-' || /^n\/?a$/i.test(s) || /^null$/i.test(s)) return { ms: null, key: '', display: '' };
+
+      // DD-MMM-YYYY HH:MM:SS (e.g., 15-NOV-2026 14:18:36)
+      let m = s.match(/^(\d{1,2})[-\s\/]([A-Za-z]{3,})[-\s\/](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const mo = MONTH_MAP[m[2].slice(0, 3).toLowerCase()];
+        if (mo !== undefined) {
+          const y = +m[3], d = +m[1], H = +(m[4] || 0), M = +(m[5] || 0), S = +(m[6] || 0);
+          const ms = Date.UTC(y, mo, d, H, M, S);
+          const key = `${y}-${String(mo + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+          return { ms, key, display: fmtDateTime(y, mo, d, H, M) };
+        }
+      }
+      // YYYY-MM-DD HH:MM:SS
+      m = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const y = +m[1], mo = +m[2] - 1, d = +m[3], H = +(m[4] || 0), M = +(m[5] || 0), S = +(m[6] || 0);
+        const ms = Date.UTC(y, mo, d, H, M, S);
+        const key = `${y}-${String(mo + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+        return { ms, key, display: fmtDateTime(y, mo, d, H, M) };
+      }
+      // DD/MM/YYYY or DD-MM-YYYY
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const d = +m[1], mo = +m[2] - 1, y = +m[3], H = +(m[4] || 0), M = +(m[5] || 0), S = +(m[6] || 0);
+        if (mo >= 0 && mo <= 11 && d >= 1 && d <= 31) {
+          const ms = Date.UTC(y, mo, d, H, M, S);
+          const key = `${y}-${String(mo + 1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+          return { ms, key, display: fmtDateTime(y, mo, d, H, M) };
+        }
+      }
+      return { ms: null, key: '', display: '' };
+    }
+    function fmtDateTime(y, mo, d, H, M) {
+      const ds = `${String(d).padStart(2,'0')}-${MONTH_NAMES[mo]}-${y}`;
+      return (H || M) ? `${ds} ${String(H).padStart(2,'0')}:${String(M).padStart(2,'0')}` : ds;
+    }
+    function fmtShortDate(key) {
+      if (!key) return '—';
+      const [y, m, d] = key.split('-');
+      return `${d}-${MONTH_NAMES[+m - 1] || m}-${y}`;
+    }
+    function fmtDurationHrs(hrs) {
+      if (hrs === null || hrs === undefined || isNaN(hrs)) return '—';
+      if (hrs < 0) return `${hrs.toFixed(1)}h`;
+      const totalMin = Math.round(hrs * 60);
+      const d = Math.floor(totalMin / 1440);
+      const h = Math.floor((totalMin % 1440) / 60);
+      const m = totalMin % 60;
+      if (d > 0) return `${d}d ${h}h ${m}m`;
+      return `${h}h ${m}m`;
+    }
+    function median(arr) {
+      if (!arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    }
+    function percentile(arr, p) {
+      if (!arr.length) return null;
+      const s = [...arr].sort((a, b) => a - b);
+      const idx = Math.min(s.length - 1, Math.max(0, Math.ceil((p / 100) * s.length) - 1));
+      return s[idx];
+    }
+    function mapSatisfaction(raw) {
+      const s = cleanStr(raw);
+      if (!s) return 'Unrated';
+      const low = s.toLowerCase();
+      if (s.includes('মোটামুটি') || low.includes('moderate') || low.includes('neutral')) return 'Moderate';
+      if (s.includes('অসন্তুষ্ট') || low.includes('dissatisfied') || low.includes('unsatisfied')) return 'Dissatisfied';
+      if (s.includes('সন্তুষ্ট') || low.includes('satisfied')) return 'Satisfied';
+      return 'Unrated';
+    }
+    function extractErrorCodes(text) {
+      if (!text) return [];
+      const found = new Set();
+      let m;
+      const r1 = /\b(?:error|err)[\s\-_]*(\d+[a-z]?)\b/gi;
+      while ((m = r1.exec(text)) !== null) found.add(`Error-${m[1].toUpperCase()}`);
+      const r2 = /\b([he]\d{1,3})\b/gi;
+      while ((m = r2.exec(text)) !== null) found.add(m[1].toUpperCase());
+      return [...found];
+    }
+    function parseDelimitedText(text) {
+      const sample = text.split(/\r?\n/).slice(0, 15).join('\n');
+      const sep = (sample.match(/\t/g) || []).length >= (sample.match(/,/g) || []).length ? '\t' : ',';
+      const rows = [];
+      let row = [], cur = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQ) {
+          if (ch === '"' && next === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === sep) { row.push(cur); cur = ''; }
+          else if (ch === '\r' && next === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(cur); rows.push(row); row = []; cur = ''; }
+          else cur += ch;
+        }
+      }
+      if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    // =========================================================================
+    // UNIVERSAL PARSER (HTML-TABLE .XLS + BINARY EXCEL + CSV/TSV)
+    // =========================================================================
+    const dropZone = document.getElementById('emptyDropZone');
+    ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('drop-active'); }));
+    ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('drop-active'); }));
+    dropZone.addEventListener('drop', e => {
+      const f = e.dataTransfer.files[0];
+      if (f) readUploadedFile(f, 'replace');
+    });
+
+    function handleFileSelect(e, mode) {
+      const f = e.target.files[0];
+      if (f) readUploadedFile(f, mode);
+      e.target.value = '';
+    }
+    function handleModalFile(e) {
+      const f = e.target.files[0];
+      if (f) { const m = getImpMode(); closeModal('importModal'); readUploadedFile(f, m); }
+      e.target.value = '';
+    }
+    function getImpMode() {
+      const el = document.querySelector('input[name="impMode"]:checked');
+      return el ? el.value : 'replace';
+    }
+    function openImportModal() { showModal('importModal'); }
+    function openPasteModal(mode) {
+      pendingPasteMode = mode || 'replace';
+      document.getElementById('pasteTextarea').value = '';
+      document.getElementById('pasteError').classList.add('hidden');
+      showModal('pasteModal');
+    }
+    function processPastedText() {
+      const txt = document.getElementById('pasteTextarea').value;
+      if (!txt.trim()) {
+        const er = document.getElementById('pasteError');
+        er.textContent = 'Please paste table rows first.';
+        er.classList.remove('hidden');
+        return;
+      }
+      closeModal('pasteModal');
+      showLoading('Parsing pasted text...');
+      setTimeout(() => {
+        try {
+          detectedFormat = 'Pasted Text';
+          rawLinkMatrix = [];
+          ingestMatrix(parseDelimitedText(txt), pendingPasteMode);
+        } finally { hideLoading(); }
+      }, 30);
+    }
+
+    async function readUploadedFile(file, mode) {
+      showLoading(`Reading ${file.name}...`);
+      setTimeout(async () => {
+        try {
+          const ext = file.name.split('.').pop().toLowerCase();
+          if (ext === 'csv' || ext === 'tsv') {
+            const text = await file.text();
+            detectedFormat = 'CSV/TSV';
+            rawLinkMatrix = [];
+            ingestMatrix(parseDelimitedText(text), mode);
+          } else {
+            // Check if HTML-table .xls or .html
+            let isHtml = (ext === 'html' || ext === 'htm');
+            if (!isHtml && ext === 'xls') {
+              const headText = await file.slice(0, 1024).text();
+              if (headText.trim().startsWith('<') || /<table/i.test(headText)) isHtml = true;
+            }
+            if (isHtml) {
+              const htmlText = await file.text();
+              detectedFormat = 'HTML-table .xls';
+              const { matrix, links } = parseHtmlTable(htmlText);
+              rawLinkMatrix = links;
+              ingestMatrix(matrix, mode);
+            } else {
+              const buf = await file.arrayBuffer();
+              const wb = XLSX.read(new Uint8Array(buf), { type: 'array', raw: true, cellDates: false });
+              detectedFormat = 'Binary Excel';
+              let bestSheet = wb.SheetNames[0], bestScore = -1;
+              wb.SheetNames.forEach(n => {
+                const mat = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' });
+                const s = detectHeaderRow(mat).score;
+                if (s > bestScore) { bestScore = s; bestSheet = n; }
+              });
+              rawLinkMatrix = [];
+              ingestMatrix(XLSX.utils.sheet_to_json(wb.Sheets[bestSheet], { header: 1, defval: '' }), mode);
+            }
+          }
+        } catch (err) {
+          toast('Error parsing file: ' + (err.message || err));
+        } finally {
+          hideLoading();
+        }
+      }, 30);
+    }
+
+    function parseHtmlTable(htmlText) {
+      const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+      const tables = [...doc.querySelectorAll('table')];
+      if (!tables.length) return { matrix: [], links: [] };
+      let best = tables[0], maxRows = 0;
+      tables.forEach(t => {
+        const rc = t.querySelectorAll('tr').length;
+        if (rc > maxRows) { maxRows = rc; best = t; }
+      });
+      const matrix = [], links = [];
+      const trs = best.querySelectorAll('tr');
+      for (let i = 0; i < trs.length; i++) {
+        const cells = trs[i].querySelectorAll('th, td');
+        const row = [], lRow = [];
+        for (let j = 0; j < cells.length; j++) {
+          const td = cells[j];
+          row.push(cleanStr(td.textContent));
+          const a = td.querySelector('a[href]');
+          const href = a ? a.getAttribute('href') : '';
+          lRow.push(isSafeUrl(href) ? href.trim() : '');
+        }
+        matrix.push(row);
+        links.push(lRow);
+      }
+      return { matrix, links };
+    }
+
+    function detectHeaderRow(matrix) {
+      let bestIdx = -1, bestScore = 0;
+      const limit = Math.min(80, matrix.length);
+      for (let i = 0; i < limit; i++) {
+        const row = matrix[i];
+        if (!row || !row.length) continue;
+        let score = 0;
+        const seen = new Set();
+        row.forEach(c => {
+          const t = cleanStr(c).toLowerCase();
+          if (!t) return;
+          HEADER_KEYWORDS.forEach(kw => {
+            if (!seen.has(kw) && (t === kw || t.includes(kw))) { seen.add(kw); score++; }
+          });
+        });
+        if (score > bestScore) { bestScore = score; bestIdx = i; }
+      }
+      return { idx: bestIdx, score: bestScore };
+    }
+
+    function autoBuildMapping(headerRow) {
+      const map = {};
+      const techCols = [];
+      MAPPING_FIELDS.forEach(f => { map[f.key] = -1; });
+      headerRow.forEach((cell, idx) => {
+        const h = cleanStr(cell);
+        if (!h) return;
+        if (/services?\s*by\s*\d*/i.test(h)) techCols.push(idx);
+        MAPPING_FIELDS.forEach(f => {
+          if (map[f.key] === -1 && f.match.test(h)) map[f.key] = idx;
+        });
+      });
+      return { map, techCols };
+    }
+
+    function ingestMatrix(matrix, mode) {
+      rawMatrix = matrix;
+      const { idx, score } = detectHeaderRow(matrix);
+      if (score >= 3 && idx >= 0) {
+        activeHeaderIdx = idx;
+        const { map, techCols } = autoBuildMapping(matrix[idx]);
+        activeColMap = map;
+        activeTechCols = techCols;
+        buildRecordsAndRender(matrix, idx, map, techCols, mode);
+      } else {
+        activeHeaderIdx = 0;
+        openMappingModal();
+      }
+    }
+
+    function buildRecordsAndRender(matrix, hIdx, colMap, techCols, mode) {
+      const probFreq = {};
+      const parsed = [];
+      let phonesFixed = 0, negTat = 0;
+
+      for (let r = hIdx + 1; r < matrix.length; r++) {
+        const row = matrix[r];
+        if (!row || row.every(c => cleanStr(c) === '')) continue;
+        const firstVal = cleanStr(row.find(c => cleanStr(c) !== '') || '');
+        if (FOOTER_REGEX.test(firstVal)) continue;
+
+        const get = (k) => (colMap[k] >= 0 ? row[colMap[k]] : '');
+        const serviceNo = cleanStr(get('serviceNo'));
+        const projectName = cleanStr(get('projectName'));
+        if (!serviceNo && !projectName) continue;
+
+        const cDt = parseDateTime(get('createdDate'));
+        const eDt = parseDateTime(get('endDate'));
+        const isOpen = eDt.ms === null;
+        let tatHrs = null;
+        if (cDt.ms !== null && eDt.ms !== null) {
+          const diff = (eDt.ms - cDt.ms) / 3600000;
+          if (diff < 0) negTat++;
+          else tatHrs = diff;
+        }
+
+        const cMob = normalizeMobile(get('customerMobile'));
+        const sMob = normalizeMobile(get('serviceMobile'));
+        if (cMob.fixed) phonesFixed++;
+        if (sMob.fixed) phonesFixed++;
+
+        const techs = [];
+        let leadTech = '';
+        techCols.forEach((ci, ti) => {
+          const tid = cleanStr(row[ci]);
+          if (!tid) return;
+          if (ti === 0) leadTech = tid;
+          if (!techs.includes(tid)) techs.push(tid);
+        });
+
+        const rawProb = cleanStr(get('problem'));
+        const probTags = rawProb ? rawProb.split(',').map(cleanStr).filter(Boolean) : [];
+        probTags.forEach(t => {
+          const low = t.toLowerCase();
+          if (!probFreq[low]) probFreq[low] = {};
+          probFreq[low][t] = (probFreq[low][t] || 0) + 1;
+        });
+
+        const attIdx = colMap.attachment;
+        let attUrl = '';
+        if (attIdx >= 0) {
+          const linkFromHtml = (rawLinkMatrix[r] && rawLinkMatrix[r][attIdx]) ? rawLinkMatrix[r][attIdx] : '';
+          const txtUrl = cleanStr(row[attIdx]);
+          attUrl = isSafeUrl(linkFromHtml) ? linkFromHtml : (isSafeUrl(txtUrl) ? txtUrl : '');
+        }
+
+        const slRaw = cleanStr(get('sl'));
+        const sl = (!isNaN(Number(slRaw)) && slRaw !== '') ? Number(slRaw) : (parsed.length + 1);
+        const capRaw = cleanStr(get('capacityKg')).replace(/[^0-9.]/g, '');
+        const capacityKg = capRaw ? Number(capRaw) : null;
+
+        parsed.push({
+          _uid: `${Date.now()}_${r}_${Math.random().toString(36).slice(2, 6)}`,
+          sl,
+          serviceNo,
+          faultyPart: cleanStr(get('faultyPart')),
+          area: cleanStr(get('area')) || 'Unspecified',
+          problem: rawProb,
+          problemType: cleanStr(get('problemType')) || 'Unspecified',
+          projectName,
+          customerMobile: cMob.val,
+          serviceMobile: sMob.val,
+          liftId: cleanStr(get('liftId')),
+          capacityKg,
+          stops: cleanStr(get('stops')),
+          createdDisplay: cDt.display,
+          endDisplay: eDt.display,
+          serviceType: cleanStr(get('serviceType')) || 'Other',
+          satisfactionRaw: cleanStr(get('satisfaction')),
+          remarks: cleanStr(get('remarks')),
+          attachmentUrl: attUrl,
+          _createdMs: cDt.ms,
+          _endMs: eDt.ms,
+          _createdKey: cDt.key,
+          _endKey: eDt.key,
+          _isOpen: isOpen,
+          _tatHrs: tatHrs,
+          _techs: techs,
+          _leadTech: leadTech || (techs[0] || ''),
+          _problemTagsRaw: probTags,
+          _problemTags: [],
+          _errorCodes: extractErrorCodes(rawProb),
+          _satGroup: mapSatisfaction(get('satisfaction')),
+          _search: [serviceNo, projectName, cleanStr(get('area')), cleanStr(get('liftId')), cleanStr(get('faultyPart')), rawProb, cMob.val, sMob.val, techs.join(' '), cleanStr(get('remarks'))].join(' ').toLowerCase()
+        });
+      }
+
+      // Dedupe on append by Service No
+      let dupRemoved = 0;
+      if (mode === 'append' && allRecords.length) {
+        const existingNos = new Set(allRecords.map(x => x.serviceNo).filter(Boolean));
+        const kept = parsed.filter(p => {
+          if (p.serviceNo && existingNos.has(p.serviceNo)) { dupRemoved++; return false; }
+          if (p.serviceNo) existingNos.add(p.serviceNo);
+          return true;
+        });
+        allRecords = [...allRecords, ...kept];
+      } else {
+        allRecords = parsed;
+      }
+
+      // Canonical case-insensitive problem display labels
+      let variantsMerged = 0;
+      canonicalProblemMap = {};
+      Object.entries(probFreq).forEach(([low, counts]) => {
+        const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        if (entries.length > 1) variantsMerged += (entries.length - 1);
+        canonicalProblemMap[low] = entries[0][0];
+      });
+      allRecords.forEach(r => {
+        r._problemTags = [...new Set(r._problemTagsRaw.map(t => canonicalProblemMap[t.toLowerCase()] || t))];
+      });
+
+      // Compute latest date in file
+      let maxMs = 0;
+      allRecords.forEach(r => {
+        if (r._createdMs && r._createdMs > maxMs) maxMs = r._createdMs;
+        if (r._endMs && r._endMs > maxMs) maxMs = r._endMs;
+      });
+      latestFileMs = maxMs || Date.now();
+      agingRefMs = document.getElementById('agingRefSelect').value === 'today' ? Date.now() : latestFileMs;
+
+      dqStats = {
+        format: detectedFormat,
+        rowsParsed: allRecords.length,
+        duplicatesRemoved: mode === 'append' ? (dqStats.duplicatesRemoved + dupRemoved) : dupRemoved,
+        phonesFixed: mode === 'append' ? (dqStats.phonesFixed + phonesFixed) : phonesFixed,
+        negativeTatCount: negTat,
+        problemVariantsMerged: variantsMerged
+      };
+
+      showDashboard();
+      populateDropdowns();
+      applyFilters();
+      toast(`Loaded ${parsed.length - dupRemoved} jobs (${detectedFormat}).`);
+    }
+
+    function openMappingModal() {
+      if (!rawMatrix.length) return;
+      document.getElementById('manualHeaderInput').value = activeHeaderIdx + 1;
+      rebuildMappingGrid(activeHeaderIdx);
+      showModal('mappingModal');
+    }
+    function rebuildMappingGrid(hIdx) {
+      const idx = Math.max(0, Math.min(rawMatrix.length - 1, hIdx));
+      const row = rawMatrix[idx] || [];
+      const { map } = autoBuildMapping(row);
+      document.getElementById('mappingGrid').innerHTML = MAPPING_FIELDS.map(f => `
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+          <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">${escapeHtml(f.label)}</label>
+          <select data-mk="${f.key}" class="map-sel w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs">
+            <option value="-1">— Ignore —</option>
+            ${row.map((c, ci) => `<option value="${ci}" ${map[f.key] === ci ? 'selected' : ''}>${escapeHtml(cleanStr(c) || `Col ${ci + 1}`)}</option>`).join('')}
+          </select>
+        </div>`).join('');
+    }
+    function applyManualMapping() {
+      const hIdx = Math.max(0, (parseInt(document.getElementById('manualHeaderInput').value, 10) || 1) - 1);
+      const map = {};
+      document.querySelectorAll('.map-sel').forEach(s => { map[s.dataset.mk] = parseInt(s.value, 10); });
+      const { techCols } = autoBuildMapping(rawMatrix[hIdx] || []);
+      activeHeaderIdx = hIdx;
+      activeColMap = map;
+      activeTechCols = techCols;
+      closeModal('mappingModal');
+      buildRecordsAndRender(rawMatrix, hIdx, map, techCols, 'replace');
+    }
+
+    // =========================================================================
+    // VIEW SWITCHING & FILTERS
+    // =========================================================================
+    function showDashboard() {
+      document.getElementById('emptyStateView').classList.add('hidden');
+      document.getElementById('dashboardView').classList.remove('hidden');
+      document.getElementById('headerActions').classList.remove('hidden');
+      const dates = allRecords.map(r => r._createdKey).filter(Boolean).sort();
+      const rb = document.getElementById('headerRangeBadge');
+      if (dates.length) {
+        rb.textContent = `${fmtShortDate(dates[0])} to ${fmtShortDate(dates[dates.length - 1])}`;
+        rb.classList.remove('hidden');
+      } else rb.classList.add('hidden');
+      const notes = dqStats.negativeTatCount + dqStats.phonesFixed + dqStats.duplicatesRemoved + dqStats.problemVariantsMerged;
+      document.getElementById('qualityPillText').textContent = `Data Quality · ${notes} notes`;
+    }
+
+    function clearAllData() {
+      allRecords = []; filteredRecords = []; crossFilters = {}; rawMatrix = []; rawLinkMatrix = [];
+      Object.values(charts).forEach(c => { if (c) c.destroy(); });
+      document.getElementById('dashboardView').classList.add('hidden');
+      document.getElementById('headerActions').classList.add('hidden');
+      document.getElementById('headerRangeBadge').classList.add('hidden');
+      document.getElementById('emptyStateView').classList.remove('hidden');
+      toast('Data cleared.');
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('tab-btn-active', b.dataset.tab === tab));
+      renderActiveTab();
+    }
+
+    function populateDropdowns() {
+      const fill = (id, label, vals) => {
+        const sel = document.getElementById(id);
+        sel.innerHTML = `<option value="ALL">${label}: All</option>` + vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+      };
+      fill('areaFilter', 'Area', [...new Set(allRecords.map(r => r.area))].sort());
+      fill('serviceTypeFilter', 'Service Type', [...new Set(allRecords.map(r => r.serviceType))].sort());
+      fill('problemTypeFilter', 'Problem Type', [...new Set(allRecords.map(r => r.problemType))].sort());
+    }
+
+    function onAgingRefChange() {
+      agingRefMs = document.getElementById('agingRefSelect').value === 'today' ? Date.now() : latestFileMs;
+      renderAll();
+    }
+    function clearDateFilter() {
+      document.getElementById('fromDateInput').value = '';
+      document.getElementById('toDateInput').value = '';
+      applyFilters();
+    }
+    function setCrossFilter(key, val) {
+      if (!val) delete crossFilters[key];
+      else crossFilters[key] = val;
+      applyFilters();
+    }
+    function removeCrossFilter(key) {
+      delete crossFilters[key];
+      applyFilters();
+    }
+    function resetAllFilters() {
+      document.getElementById('fromDateInput').value = '';
+      document.getElementById('toDateInput').value = '';
+      document.getElementById('searchInput').value = '';
+      document.getElementById('areaFilter').value = 'ALL';
+      document.getElementById('serviceTypeFilter').value = 'ALL';
+      document.getElementById('problemTypeFilter').value = 'ALL';
+      document.getElementById('statusFilter').value = 'ALL';
+      document.getElementById('satFilter').value = 'ALL';
+      crossFilters = {};
+      activeAgingBucket = 'ALL';
+      activeRecChip = 'ALL';
+      applyFilters();
+    }
+    function applyFiltersDebounced() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(applyFilters, 140);
+    }
+
+    function applyFilters() {
+      const df = document.getElementById('dateFieldSelect').value;
+      const from = document.getElementById('fromDateInput').value;
+      const to = document.getElementById('toDateInput').value;
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const area = document.getElementById('areaFilter').value;
+      const stype = document.getElementById('serviceTypeFilter').value;
+      const ptype = document.getElementById('problemTypeFilter').value;
+      const status = document.getElementById('statusFilter').value;
+      const sat = document.getElementById('satFilter').value;
+
+      const hasActive = Boolean(from || to || q || area !== 'ALL' || stype !== 'ALL' || ptype !== 'ALL' || status !== 'ALL' || sat !== 'ALL' || Object.keys(crossFilters).length);
+      document.getElementById('resetFiltersBtn').classList.toggle('hidden', !hasActive);
+      const allBtn = document.getElementById('dateAllBtn');
+      allBtn.className = (!from && !to)
+        ? 'px-2.5 py-1.5 rounded-lg bg-[#0B5CAD] text-white border border-[#0B5CAD] text-xs font-semibold cursor-pointer'
+        : 'px-2.5 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 text-xs font-semibold cursor-pointer';
+
+      filteredRecords = allRecords.filter(r => {
+        if (area !== 'ALL' && r.area !== area) return false;
+        if (stype !== 'ALL' && r.serviceType !== stype) return false;
+        if (ptype !== 'ALL' && r.problemType !== ptype) return false;
+        if (status === 'Completed' && r._isOpen) return false;
+        if (status === 'Open' && !r._isOpen) return false;
+        if (sat !== 'ALL' && r._satGroup !== sat) return false;
+        if (from || to) {
+          const dv = r[df];
+          if (!dv) return false;
+          if (from && dv < from) return false;
+          if (to && dv > to) return false;
+        }
+        if (q && !r._search.includes(q)) return false;
+        if (crossFilters.area && r.area !== crossFilters.area) return false;
+        if (crossFilters.tech && !r._techs.includes(crossFilters.tech)) return false;
+        if (crossFilters.liftId && r.liftId !== crossFilters.liftId) return false;
+        if (crossFilters.errorCode && !r._errorCodes.includes(crossFilters.errorCode)) return false;
+        if (crossFilters.faultyPart && r.faultyPart !== crossFilters.faultyPart) return false;
+        if (crossFilters.problem && !r._problemTags.includes(crossFilters.problem)) return false;
+        return true;
+      });
+
+      document.getElementById('filterCounterBadge').textContent = `Showing ${filteredRecords.length} of ${allRecords.length} jobs`;
+
+      // Render cross-filter chips
+      const strip = document.getElementById('crossFilterStrip');
+      const entries = Object.entries(crossFilters);
+      if (entries.length) {
+        strip.innerHTML = `<span class="text-slate-500 mr-1">Active Filters:</span>` + entries.map(([k, v]) => `
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#0B5CAD] border border-blue-200 font-medium">
+            ${escapeHtml(k)}: <strong>${escapeHtml(v)}</strong>
+            <button onclick="removeCrossFilter('${k}')" class="hover:text-blue-900 font-bold cursor-pointer">&times;</button>
+          </span>`).join('');
+        strip.classList.remove('hidden'); strip.classList.add('flex');
+      } else { strip.classList.add('hidden'); strip.classList.remove('flex'); }
+
+      recPage = 1; openPage = 1;
+      renderAll();
+    }
+
+    function renderAll() {
+      renderOverviewTab();
+      renderActiveTab();
+    }
+    function renderActiveTab() {
+      if (activeTab === 'faults') renderFaultsTab();
+      else if (activeTab === 'repeats') renderRepeatsTab();
+      else if (activeTab === 'backlog') renderBacklogTab();
+      else if (activeTab === 'techs') renderTechsTab();
+      else if (activeTab === 'records') renderRecordsTab();
+    }
+
+    function ageDays(r) {
+      if (!r._isOpen || !r._createdMs) return 0;
+      return Math.max(0, (agingRefMs - r._createdMs) / 86400000);
+    }
+    function isNamedPart(p) { return p && !/^others?$/i.test(p) && p !== '-'; }
+    function isCb(r) { return r.serviceType.toUpperCase().includes('CALL_BACK') || r.serviceType.toUpperCase().includes('CALLBACK'); }
+    function isRoutine(r) { return r.serviceType.toUpperCase().includes('ROUTINE'); }
+    function destroyChart(key) { if (charts[key]) { charts[key].destroy(); charts[key] = null; } }
+
+    // =========================================================================
+    // TAB 1: OVERVIEW
+    // =========================================================================
+    function setTrendMode(m) {
+      trendMode = m;
+      document.getElementById('trendModeStatusBtn').className = m === 'status' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('trendModeTypeBtn').className = m === 'type' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderOverviewCharts();
+    }
+
+    function renderOverviewTab() {
+      const n = filteredRecords.length;
+      const uniqLifts = new Set(filteredRecords.map(r => r.liftId).filter(Boolean)).size;
+      const uniqProj = new Set(filteredRecords.map(r => r.projectName).filter(Boolean)).size;
+      const comp = filteredRecords.filter(r => !r._isOpen);
+      const open = filteredRecords.filter(r => r._isOpen);
+      const open7 = open.filter(r => ageDays(r) > 7).length;
+      const cbs = filteredRecords.filter(isCb);
+      const rout = filteredRecords.filter(isRoutine);
+      const validTats = comp.map(r => r._tatHrs).filter(v => v !== null);
+      const medTat = median(validTats);
+      const meanTat = validTats.length ? validTats.reduce((a, b) => a + b, 0) / validTats.length : null;
+      const sla24 = validTats.filter(v => v <= 24).length;
+      const sla48 = validTats.filter(v => v <= 48).length;
+      const partsRecs = filteredRecords.filter(r => isNamedPart(r.faultyPart));
+      const uniqParts = new Set(partsRecs.map(r => r.faultyPart)).size;
+      const rated = filteredRecords.filter(r => r._satGroup !== 'Unrated');
+      const satOk = rated.filter(r => r._satGroup === 'Satisfied').length;
+      const modDis = rated.filter(r => r._satGroup === 'Moderate' || r._satGroup === 'Dissatisfied').length;
+
+      const pct = (a, b) => b ? Math.round((a / b) * 100) : 0;
+
+      document.getElementById('kpiTotalJobs').textContent = n;
+      document.getElementById('kpiTotalJobsSub').textContent = `${uniqLifts} Lift IDs · ${uniqProj} projects`;
+      document.getElementById('kpiCompleted').textContent = comp.length;
+      document.getElementById('kpiCompletedSub').textContent = `${pct(comp.length, n)}% · Median TAT ${medTat !== null ? medTat.toFixed(1) + 'h' : '—'}`;
+      document.getElementById('kpiOpen').textContent = open.length;
+      document.getElementById('kpiOpenSub').textContent = `${open7} aged > 7d →`;
+      document.getElementById('kpiCallbacks').textContent = cbs.length;
+      document.getElementById('kpiCallbacksSub').textContent = `${pct(cbs.length, n)}% of filtered jobs`;
+      document.getElementById('kpiRoutine').textContent = rout.length;
+      document.getElementById('kpiRoutineSub').textContent = `${pct(rout.length, n)}% of filtered jobs`;
+      document.getElementById('kpiSla24').textContent = `${pct(sla24, validTats.length)}%`;
+      document.getElementById('kpiSla24Sub').textContent = `≤48h: ${pct(sla48, validTats.length)}% · Mean ${meanTat !== null ? meanTat.toFixed(1) + 'h' : '—'}`;
+      document.getElementById('kpiParts').textContent = partsRecs.length;
+      document.getElementById('kpiPartsSub').textContent = `${uniqParts} unique part types`;
+      document.getElementById('kpiSat').textContent = `${pct(satOk, rated.length)}%`;
+      document.getElementById('kpiSatSub').textContent = `${rated.length} rated · ${modDis} mod/dissat`;
+
+      // Executive Insights (4 dynamic cards)
+      const areaCb = {};
+      const partCnt = {};
+      const liftCnt = {};
+      let regAssign = 0, conAssign = 0;
+      filteredRecords.forEach(r => {
+        if (!areaCb[r.area]) areaCb[r.area] = { tot: 0, cb: 0 };
+        areaCb[r.area].tot++;
+        if (isCb(r)) areaCb[r.area].cb++;
+        if (isNamedPart(r.faultyPart)) partCnt[r.faultyPart] = (partCnt[r.faultyPart] || 0) + 1;
+        if (r.liftId) liftCnt[r.liftId] = (liftCnt[r.liftId] || 0) + 1;
+        r._techs.forEach(t => { if (/^c-/i.test(t)) conAssign++; else regAssign++; });
+      });
+      const topCbArea = Object.entries(areaCb).sort((a, b) => b[1].cb - a[1].cb)[0];
+      const topPart = Object.entries(partCnt).sort((a, b) => b[1] - a[1])[0];
+      const topLift = Object.entries(liftCnt).sort((a, b) => b[1] - a[1])[0];
+      const oldestOpen = open.length ? Math.max(...open.map(ageDays)) : 0;
+
+      document.getElementById('insightsStrip').innerHTML = `
+        <div class="rounded-lg bg-blue-50/70 border border-blue-200 px-3.5 py-2.5 text-xs">
+          <p class="text-[10px] font-bold uppercase text-[#0B5CAD]">Highest Callback Area</p>
+          <p class="font-semibold text-slate-900 mt-0.5 truncate">${topCbArea ? `${escapeHtml(topCbArea[0])} (${topCbArea[1].cb} callbacks)` : '—'}</p>
+        </div>
+        <div class="rounded-lg bg-amber-50/70 border border-amber-200 px-3.5 py-2.5 text-xs">
+          <p class="text-[10px] font-bold uppercase text-amber-800">Top Named Spare Part</p>
+          <p class="font-semibold text-slate-900 mt-0.5 truncate">${topPart ? `${escapeHtml(topPart[0])} (${topPart[1]} jobs)` : 'None flagged'}</p>
+        </div>
+        <div class="rounded-lg bg-rose-50/70 border border-rose-200 px-3.5 py-2.5 text-xs">
+          <p class="text-[10px] font-bold uppercase text-rose-700">Most Repeated Lift</p>
+          <p class="font-semibold text-slate-900 mt-0.5 truncate">${topLift ? `${escapeHtml(topLift[0])} (${topLift[1]} jobs)` : '—'}</p>
+        </div>
+        <div class="rounded-lg bg-violet-50/70 border border-violet-200 px-3.5 py-2.5 text-xs">
+          <p class="text-[10px] font-bold uppercase text-violet-700">Backlog &amp; Tech Mix</p>
+          <p class="font-semibold text-slate-900 mt-0.5 truncate">Oldest: ${oldestOpen.toFixed(0)}d &bull; Reg ${pct(regAssign, regAssign + conAssign)}% / Con ${pct(conAssign, regAssign + conAssign)}%</p>
+        </div>`;
+
+      renderOverviewCharts();
+      renderAreaScorecard();
+    }
+
+    function renderOverviewCharts() {
+      // 1. Daily Trend
+      destroyChart('daily');
+      const dMap = {};
+      filteredRecords.forEach(r => {
+        const k = r._createdKey;
+        if (!k) return;
+        if (!dMap[k]) dMap[k] = { comp: 0, open: 0, rout: 0, cb: 0, other: 0 };
+        if (r._isOpen) dMap[k].open++; else dMap[k].comp++;
+        if (isRoutine(r)) dMap[k].rout++; else if (isCb(r)) dMap[k].cb++; else dMap[k].other++;
+      });
+      const dKeys = Object.keys(dMap).sort();
+      document.getElementById('dailyTrendEmpty').classList.toggle('hidden', dKeys.length > 0);
+      if (dKeys.length) {
+        const totals = dKeys.map(k => dMap[k].comp + dMap[k].open);
+        const roll7 = totals.map((_, i) => {
+          const sl = totals.slice(Math.max(0, i - 6), i + 1);
+          return +(sl.reduce((a, b) => a + b, 0) / sl.length).toFixed(1);
+        });
+        const ds = trendMode === 'status'
+          ? [
+              { label: 'Completed', data: dKeys.map(k => dMap[k].comp), backgroundColor: '#059669', stack: 'a', order: 2 },
+              { label: 'Open', data: dKeys.map(k => dMap[k].open), backgroundColor: '#D97706', stack: 'a', order: 2 }
+            ]
+          : [
+              { label: 'Routine', data: dKeys.map(k => dMap[k].rout), backgroundColor: '#0B5CAD', stack: 'a', order: 2 },
+              { label: 'Callback', data: dKeys.map(k => dMap[k].cb), backgroundColor: '#DC2626', stack: 'a', order: 2 },
+              { label: 'Other', data: dKeys.map(k => dMap[k].other), backgroundColor: '#7C3AED', stack: 'a', order: 2 }
+            ];
+        ds.push({ label: '7-day Avg', data: roll7, type: 'line', borderColor: '#0F172A', backgroundColor: '#0F172A', borderWidth: 2, pointRadius: 0, tension: 0.3, order: 1 });
+        charts.daily = new Chart(document.getElementById('dailyTrendChart'), {
+          type: 'bar', data: { labels: dKeys.map(k => k.slice(5)), datasets: ds },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 14, font: { size: 10 } } }, y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { precision: 0, font: { size: 10 } } } } }
+        });
+      }
+
+      // 2. Service Type Mix
+      destroyChart('stype');
+      const stMap = {};
+      filteredRecords.forEach(r => { stMap[r.serviceType] = (stMap[r.serviceType] || 0) + 1; });
+      const stEntries = Object.entries(stMap).sort((a, b) => b[1] - a[1]);
+      document.getElementById('serviceTypeEmpty').classList.toggle('hidden', stEntries.length > 0);
+      if (stEntries.length) {
+        const pal = ['#0B5CAD', '#DC2626', '#7C3AED', '#059669', '#D97706', '#64748B'];
+        charts.stype = new Chart(document.getElementById('serviceTypeChart'), {
+          type: 'doughnut',
+          data: { labels: stEntries.map(e => `${e[0]} (${e[1]})`), datasets: [{ data: stEntries.map(e => e[1]), backgroundColor: pal, borderWidth: 0 }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+        });
+      }
+
+      // 3. Volume by Area
+      destroyChart('area');
+      const aMap = {};
+      filteredRecords.forEach(r => {
+        if (!aMap[r.area]) aMap[r.area] = { rout: 0, cb: 0, other: 0 };
+        if (isRoutine(r)) aMap[r.area].rout++; else if (isCb(r)) aMap[r.area].cb++; else aMap[r.area].other++;
+      });
+      const aKeys = Object.keys(aMap).sort((a, b) => (aMap[b].rout + aMap[b].cb + aMap[b].other) - (aMap[a].rout + aMap[a].cb + aMap[a].other)).slice(0, 12);
+      document.getElementById('areaBarEmpty').classList.toggle('hidden', aKeys.length > 0);
+      if (aKeys.length) {
+        charts.area = new Chart(document.getElementById('areaBarChart'), {
+          type: 'bar',
+          data: {
+            labels: aKeys,
+            datasets: [
+              { label: 'Routine', data: aKeys.map(k => aMap[k].rout), backgroundColor: '#0B5CAD' },
+              { label: 'Callback', data: aKeys.map(k => aMap[k].cb), backgroundColor: '#DC2626' },
+              { label: 'Other', data: aKeys.map(k => aMap[k].other), backgroundColor: '#7C3AED' }
+            ]
+          },
+          options: {
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+            onClick: (_, els) => { if (els.length) setCrossFilter('area', aKeys[els[0].index]); },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: { x: { stacked: true, grid: { color: '#F1F5F9' }, ticks: { precision: 0, font: { size: 10 } } }, y: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } } }
+          }
+        });
+      }
+
+      // 4. TAT Buckets
+      destroyChart('tat');
+      const tats = filteredRecords.filter(r => !r._isOpen && r._tatHrs !== null).map(r => r._tatHrs);
+      document.getElementById('tatBucketEmpty').classList.toggle('hidden', tats.length > 0);
+      if (tats.length) {
+        const bLabels = ['≤6h', '6–24h', '24–48h', '48–72h', '3–7d', '>7d'];
+        const bCnt = [0, 0, 0, 0, 0, 0];
+        tats.forEach(h => {
+          if (h <= 6) bCnt[0]++; else if (h <= 24) bCnt[1]++; else if (h <= 48) bCnt[2]++; else if (h <= 72) bCnt[3]++; else if (h <= 168) bCnt[4]++; else bCnt[5]++;
+        });
+        document.getElementById('tatNote').textContent = `Median: ${median(tats).toFixed(1)}h · P90: ${percentile(tats, 90).toFixed(1)}h (${tats.length} jobs)`;
+        charts.tat = new Chart(document.getElementById('tatBucketChart'), {
+          type: 'bar',
+          data: { labels: bLabels, datasets: [{ label: 'Jobs', data: bCnt, backgroundColor: ['#059669', '#10B981', '#0B5CAD', '#D97706', '#EA580C', '#DC2626'], borderRadius: 4 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { color: '#F1F5F9' }, ticks: { precision: 0 } } } }
+        });
+      }
+    }
+
+    function sortArea(k) {
+      if (areaSort.key === k) areaSort.dir = areaSort.dir === 'asc' ? 'desc' : 'asc';
+      else { areaSort.key = k; areaSort.dir = k === 'area' ? 'asc' : 'desc'; }
+      renderAreaScorecard();
+    }
+    function renderAreaScorecard() {
+      const m = {};
+      filteredRecords.forEach(r => {
+        if (!m[r.area]) m[r.area] = { area: r.area, total: 0, routine: 0, callback: 0, completed: 0, open: 0, open7: 0, tats: [], parts: 0, rated: 0, sat: 0 };
+        const a = m[r.area];
+        a.total++;
+        if (isRoutine(r)) a.routine++;
+        if (isCb(r)) a.callback++;
+        if (r._isOpen) { a.open++; if (ageDays(r) > 7) a.open7++; } else { a.completed++; if (r._tatHrs !== null) a.tats.push(r._tatHrs); }
+        if (isNamedPart(r.faultyPart)) a.parts++;
+        if (r._satGroup !== 'Unrated') { a.rated++; if (r._satGroup === 'Satisfied') a.sat++; }
+      });
+      const rows = Object.values(m).map(a => ({
+        ...a,
+        cbPct: a.total ? (a.callback / a.total) * 100 : 0,
+        medTat: median(a.tats),
+        meanTat: a.tats.length ? a.tats.reduce((x, y) => x + y, 0) / a.tats.length : null,
+        sla24Pct: a.tats.length ? (a.tats.filter(v => v <= 24).length / a.tats.length) * 100 : 0,
+        satPct: a.rated ? (a.sat / a.rated) * 100 : 0
+      })).sort((a, b) => {
+        const va = areaSort.key === 'area' ? a.area.toLowerCase() : (a[areaSort.key] ?? -1);
+        const vb = areaSort.key === 'area' ? b.area.toLowerCase() : (b[areaSort.key] ?? -1);
+        return va < vb ? (areaSort.dir === 'asc' ? -1 : 1) : va > vb ? (areaSort.dir === 'asc' ? 1 : -1) : 0;
+      });
+      document.getElementById('areaScorecardBody').innerHTML = rows.length ? rows.map(a => `
+        <tr onclick="setCrossFilter('area', '${escapeHtml(a.area).replace(/'/g, "\\'")}')" class="hover:bg-blue-50/50 cursor-pointer">
+          <td class="px-4 py-2 font-semibold text-slate-900">${escapeHtml(a.area)}</td>
+          <td class="px-3 py-2 text-right font-bold tabular-nums">${a.total}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.routine}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-rose-700 font-medium">${a.callback}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.cbPct.toFixed(1)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.completed}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-amber-700 font-semibold">${a.open}</td>
+          <td class="px-3 py-2 text-right tabular-nums ${a.open7 ? 'text-rose-700 font-bold' : 'text-slate-400'}">${a.open7}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.medTat !== null ? a.medTat.toFixed(1) : '—'}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.meanTat !== null ? a.meanTat.toFixed(1) : '—'}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.sla24Pct.toFixed(0)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.parts}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${a.rated} / ${a.satPct.toFixed(0)}%</td>
+        </tr>`).join('') : `<tr><td colspan="13" class="text-center py-6 text-slate-400">No data.</td></tr>`;
+    }
+
+    // =========================================================================
+    // TAB 2: FAULTS & PARTS
+    // =========================================================================
+    function renderFaultsTab() {
+      const exParts = document.getElementById('chkExclOthersParts').checked;
+      const exProbs = document.getElementById('chkExclRoutineProbs').checked;
+      const splitProbs = document.getElementById('chkSplitProbs').checked;
+
+      // Faulty Parts
+      const pMap = {};
+      filteredRecords.forEach(r => {
+        const p = r.faultyPart;
+        if (exParts && !isNamedPart(p)) return;
+        const k = p || 'Blank';
+        if (!pMap[k]) pMap[k] = { name: k, count: 0, cb: 0, open: 0, tats: [] };
+        pMap[k].count++;
+        if (isCb(r)) pMap[k].cb++;
+        if (r._isOpen) pMap[k].open++; else if (r._tatHrs !== null) pMap[k].tats.push(r._tatHrs);
+      });
+      const pList = Object.values(pMap).sort((a, b) => b.count - a.count);
+      const pTop = pList.slice(0, 15);
+      destroyChart('parts');
+      charts.parts = new Chart(document.getElementById('topPartsChart'), {
+        type: 'bar',
+        data: { labels: pTop.map(x => x.name), datasets: [{ label: 'Jobs', data: pTop.map(x => x.count), backgroundColor: '#0B5CAD', borderRadius: 3 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, onClick: (_, els) => { if (els.length) { setCrossFilter('faultyPart', pTop[els[0].index].name); switchTab('records'); } }, plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } } }
+      });
+      const pTot = pList.reduce((s, x) => s + x.count, 0) || 1;
+      document.getElementById('partsTableBody').innerHTML = pList.length ? pList.map(x => `
+        <tr onclick="setCrossFilter('faultyPart', '${escapeHtml(x.name).replace(/'/g, "\\'")}'); switchTab('records');" class="hover:bg-blue-50/40 cursor-pointer">
+          <td class="px-4 py-2 font-medium text-slate-900">${escapeHtml(x.name)}</td>
+          <td class="px-3 py-2 text-right font-bold tabular-nums">${x.count}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${((x.count / pTot) * 100).toFixed(1)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums">${Math.round((x.cb / x.count) * 100)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums text-amber-700">${x.open}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${median(x.tats) !== null ? median(x.tats).toFixed(1) + 'h' : '—'}</td>
+        </tr>`).join('') : `<tr><td colspan="6" class="text-center py-6 text-slate-400">No faulty parts matching options.</td></tr>`;
+
+      // Problems
+      const prMap = {};
+      filteredRecords.forEach(r => {
+        const tags = splitProbs ? r._problemTags : (r.problem ? [r.problem] : []);
+        tags.forEach(t => {
+          if (exProbs && (/^(routine\s*service|others?)$/i.test(t) || !t)) return;
+          if (!prMap[t]) prMap[t] = { name: t, count: 0, cb: 0, open: 0, tats: [] };
+          prMap[t].count++;
+          if (isCb(r)) prMap[t].cb++;
+          if (r._isOpen) prMap[t].open++; else if (r._tatHrs !== null) prMap[t].tats.push(r._tatHrs);
+        });
+      });
+      const prList = Object.values(prMap).sort((a, b) => b.count - a.count);
+      const prTop = prList.slice(0, 15);
+      destroyChart('probs');
+      charts.probs = new Chart(document.getElementById('topProblemsChart'), {
+        type: 'bar',
+        data: { labels: prTop.map(x => x.name), datasets: [{ label: 'Jobs', data: prTop.map(x => x.count), backgroundColor: '#7C3AED', borderRadius: 3 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, onClick: (_, els) => { if (els.length) { setCrossFilter('problem', prTop[els[0].index].name); switchTab('records'); } }, plugins: { legend: { display: false } }, scales: { x: { ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { font: { size: 10 } } } } }
+      });
+      const prTot = prList.reduce((s, x) => s + x.count, 0) || 1;
+      document.getElementById('problemsTableBody').innerHTML = prList.slice(0, 100).length ? prList.slice(0, 100).map(x => `
+        <tr onclick="setCrossFilter('problem', '${escapeHtml(x.name).replace(/'/g, "\\'")}'); switchTab('records');" class="hover:bg-blue-50/40 cursor-pointer">
+          <td class="px-4 py-2 font-medium text-slate-900">${escapeHtml(x.name)}</td>
+          <td class="px-3 py-2 text-right font-bold tabular-nums">${x.count}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${((x.count / prTot) * 100).toFixed(1)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums">${Math.round((x.cb / x.count) * 100)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums text-amber-700">${x.open}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${median(x.tats) !== null ? median(x.tats).toFixed(1) + 'h' : '—'}</td>
+        </tr>`).join('') : `<tr><td colspan="6" class="text-center py-6 text-slate-400">No problems matching options.</td></tr>`;
+
+      // Problem Type Doughnut
+      destroyChart('ptype');
+      const ptMap = {};
+      filteredRecords.forEach(r => { ptMap[r.problemType] = (ptMap[r.problemType] || 0) + 1; });
+      const ptE = Object.entries(ptMap).sort((a, b) => b[1] - a[1]);
+      charts.ptype = new Chart(document.getElementById('probTypeChart'), {
+        type: 'doughnut', data: { labels: ptE.map(e => `${e[0]} (${e[1]})`), datasets: [{ data: ptE.map(e => e[1]), backgroundColor: ['#0B5CAD', '#D97706', '#7C3AED', '#94A3B8'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '58%', plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+      });
+
+      // Capacity chart
+      destroyChart('cap');
+      const cMap = {};
+      filteredRecords.forEach(r => {
+        const k = r.capacityKg ? `${r.capacityKg} KG` : 'Blank';
+        if (!cMap[k]) cMap[k] = { tot: 0, cb: 0 };
+        cMap[k].tot++; if (isCb(r)) cMap[k].cb++;
+      });
+      const cKeys = Object.keys(cMap).sort((a, b) => parseInt(a) - parseInt(b)).slice(0, 10);
+      charts.cap = new Chart(document.getElementById('capacityChart'), {
+        type: 'bar', data: { labels: cKeys, datasets: [{ label: 'Jobs', data: cKeys.map(k => cMap[k].tot), backgroundColor: '#0B5CAD', borderRadius: 3 }, { label: 'Callbacks', data: cKeys.map(k => cMap[k].cb), backgroundColor: '#DC2626', borderRadius: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { grid: { display: false } }, y: { ticks: { precision: 0 } } } }
+      });
+
+      // Stops chart
+      destroyChart('stops');
+      const sMap = {};
+      filteredRecords.forEach(r => { const k = r.stops || 'Blank'; sMap[k] = (sMap[k] || 0) + 1; });
+      const sE = Object.entries(sMap).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      charts.stops = new Chart(document.getElementById('stopsChart'), {
+        type: 'bar', data: { labels: sE.map(e => e[0]), datasets: [{ label: 'Jobs', data: sE.map(e => e[1]), backgroundColor: '#059669', borderRadius: 3 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { ticks: { precision: 0 } } } }
+      });
+
+      // Error Codes
+      const ecMap = {};
+      filteredRecords.forEach(r => {
+        r._errorCodes.forEach(code => {
+          if (!ecMap[code]) ecMap[code] = { code, count: 0, lifts: new Set(), open: 0, areas: {} };
+          ecMap[code].count++;
+          if (r.liftId) ecMap[code].lifts.add(r.liftId);
+          if (r._isOpen) ecMap[code].open++;
+          ecMap[code].areas[r.area] = (ecMap[code].areas[r.area] || 0) + 1;
+        });
+      });
+      const ecList = Object.values(ecMap).sort((a, b) => b.count - a.count);
+      document.getElementById('errorCodeCountBadge').textContent = `${ecList.length} codes`;
+      document.getElementById('errorCodesGrid').innerHTML = ecList.length ? ecList.map(e => {
+        const topArea = Object.entries(e.areas).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+        return `
+          <div onclick="setCrossFilter('errorCode', '${escapeHtml(e.code)}'); switchTab('records');" class="rounded-lg border border-rose-200 bg-rose-50/50 hover:bg-rose-50 p-2.5 cursor-pointer transition">
+            <p class="font-bold text-rose-800 text-xs">${escapeHtml(e.code)}</p>
+            <p class="text-[11px] text-slate-700 mt-0.5 tabular-nums"><strong>${e.count}</strong> jobs &middot; ${e.lifts.size} lifts</p>
+            <p class="text-[10px] text-slate-500 truncate">${escapeHtml(topArea)} &middot; ${e.open} open</p>
+          </div>`;
+      }).join('') : `<p class="col-span-full text-xs text-slate-400">No controller error codes detected in current filter.</p>`;
+    }
+
+    // =========================================================================
+    // TAB 3: REPEAT LIFTS
+    // =========================================================================
+    function setRepeatMode(m) {
+      repeatMode = m;
+      document.getElementById('repModeCbBtn').className = m === 'cb' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('repModeAllBtn').className = m === 'all' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderRepeatsTab();
+    }
+    function setRepeatKey(k) {
+      repeatKey = k;
+      document.getElementById('repKeyLiftBtn').className = k === 'liftId' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('repKeyProjBtn').className = k === 'project' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderRepeatsTab();
+    }
+    function renderRepeatsTab() {
+      const minN = parseInt(document.getElementById('repMinSelect').value, 10) || 2;
+      const base = repeatMode === 'cb' ? filteredRecords.filter(isCb) : filteredRecords;
+      const missingLift = filteredRecords.filter(r => !r.liftId).length;
+
+      const gMap = {};
+      base.forEach(r => {
+        const key = repeatKey === 'liftId' ? r.liftId : (!r.liftId ? r.projectName : '');
+        if (!key) return;
+        if (!gMap[key]) gMap[key] = { key, liftId: r.liftId || '—', project: r.projectName, area: r.area, cap: r.capacityKg, stops: r.stops, jobs: [], cb: 0, open: 0, probs: {}, parts: {}, tats: [], elec: 0, mech: 0, both: 0, unsp: 0 };
+        const g = gMap[key];
+        g.jobs.push(r);
+        if (isCb(r)) g.cb++;
+        if (r._isOpen) g.open++; else if (r._tatHrs !== null) g.tats.push(r._tatHrs);
+        r._problemTags.forEach(t => { if (!/routine/i.test(t)) g.probs[t] = (g.probs[t] || 0) + 1; });
+        if (isNamedPart(r.faultyPart)) g.parts[r.faultyPart] = (g.parts[r.faultyPart] || 0) + 1;
+        const pt = r.problemType.toLowerCase();
+        if (pt.includes('both')) g.both++; else if (pt.includes('elec')) g.elec++; else if (pt.includes('mech')) g.mech++; else g.unsp++;
+      });
+
+      const list = Object.values(gMap).filter(g => g.jobs.length >= minN).sort((a, b) => b.jobs.length - a.jobs.length);
+      const totalRepJobs = list.reduce((s, g) => s + g.jobs.length, 0);
+      const totalCb = filteredRecords.filter(isCb).length || 1;
+      const repCb = list.reduce((s, g) => s + g.cb, 0);
+
+      document.getElementById('repKpiCount').textContent = list.length;
+      document.getElementById('repKpiJobs').textContent = totalRepJobs;
+      document.getElementById('repKpiCbShare').textContent = `${Math.round((repCb / totalCb) * 100)}%`;
+      document.getElementById('repKpiMissing').textContent = missingLift;
+
+      destroyChart('rep');
+      const top15 = list.slice(0, 15);
+      charts.rep = new Chart(document.getElementById('repeatLiftsChart'), {
+        type: 'bar',
+        data: {
+          labels: top15.map(g => `${g.key}`),
+          datasets: [
+            { label: 'Electrical', data: top15.map(g => g.elec), backgroundColor: '#0B5CAD' },
+            { label: 'Mechanical', data: top15.map(g => g.mech), backgroundColor: '#D97706' },
+            { label: 'Both', data: top15.map(g => g.both), backgroundColor: '#7C3AED' },
+            { label: 'Unspecified', data: top15.map(g => g.unsp), backgroundColor: '#94A3B8' }
+          ]
+        },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } } } }
+      });
+
+      window._repeatLookup = gMap;
+      document.getElementById('repeatTableBody').innerHTML = list.length ? list.map(g => {
+        const lastKey = g.jobs.map(j => j._createdKey).filter(Boolean).sort().pop() || '';
+        const topP = Object.entries(g.probs).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]).join(', ') || '—';
+        const topPt = Object.entries(g.parts).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]).join(', ') || '—';
+        return `
+          <tr onclick="openLiftHistory('${escapeHtml(g.key).replace(/'/g, "\\'")}')" class="hover:bg-blue-50/40 cursor-pointer">
+            <td class="px-3 py-2 font-mono font-semibold text-[#0B5CAD] whitespace-nowrap">${escapeHtml(g.liftId)}</td>
+            <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(g.project)}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(g.area)}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${g.cap || '—'}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${escapeHtml(g.stops || '—')}</td>
+            <td class="px-3 py-2 text-right tabular-nums text-rose-700 font-semibold">${g.cb}</td>
+            <td class="px-3 py-2 text-right tabular-nums font-bold">${g.jobs.length}</td>
+            <td class="px-3 py-2 text-right tabular-nums ${g.open ? 'text-amber-700 font-bold' : 'text-slate-400'}">${g.open}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${fmtShortDate(lastKey)}</td>
+            <td class="px-3 py-2 text-slate-600 max-w-[200px] truncate" title="${escapeHtml(topP)}">${escapeHtml(topP)}</td>
+            <td class="px-3 py-2 text-slate-600 max-w-[160px] truncate" title="${escapeHtml(topPt)}">${escapeHtml(topPt)}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${median(g.tats) !== null ? median(g.tats).toFixed(1) : '—'}</td>
+          </tr>`;
+      }).join('') : `<tr><td colspan="12" class="text-center py-6 text-slate-400">No repeat lifts match criteria.</td></tr>`;
+    }
+    function openLiftHistory(key) {
+      const g = (window._repeatLookup || {})[key];
+      if (!g) return;
+      document.getElementById('drawerSubtitle').textContent = 'Lift Service History';
+      document.getElementById('drawerTitle').textContent = `${g.liftId !== '—' ? g.liftId + ' — ' : ''}${g.project}`;
+      const jobs = [...g.jobs].sort((a, b) => (b._createdMs || 0) - (a._createdMs || 0));
+      document.getElementById('drawerBody').innerHTML = jobs.map(j => `
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-mono font-bold text-[#0B5CAD]">${escapeHtml(j.serviceNo)}</span>
+            <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${j._isOpen ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${j._isOpen ? 'OPEN' : fmtDurationHrs(j._tatHrs)}</span>
+          </div>
+          <p class="text-[11px] text-slate-500">${escapeHtml(j.createdDisplay)} &bull; ${escapeHtml(j.serviceType)}</p>
+          <p class="text-slate-800 font-medium">${escapeHtml(j.problem || '—')}</p>
+          ${j.faultyPart ? `<p class="text-[11px] text-slate-600">Part: <strong>${escapeHtml(j.faultyPart)}</strong></p>` : ''}
+        </div>`).join('');
+      document.getElementById('sideDrawer').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // TAB 4: OPEN BACKLOG & SLA
+    // =========================================================================
+    function setAgingBucket(b) { activeAgingBucket = b; openPage = 1; renderBacklogTab(); }
+    function renderBacklogTab() {
+      const openAll = filteredRecords.filter(r => r._isOpen);
+      const buckets = [
+        { k: 'b1', label: '≤ 1d', fn: d => d <= 1, cls: 'text-emerald-700 border-emerald-200' },
+        { k: 'b2', label: '1–3d', fn: d => d > 1 && d <= 3, cls: 'text-[#0B5CAD] border-blue-200' },
+        { k: 'b3', label: '3–7d', fn: d => d > 3 && d <= 7, cls: 'text-amber-700 border-amber-200' },
+        { k: 'b4', label: '7–14d', fn: d => d > 7 && d <= 14, cls: 'text-orange-700 border-orange-200' },
+        { k: 'b5', label: '14–30d', fn: d => d > 14 && d <= 30, cls: 'text-rose-600 border-rose-200' },
+        { k: 'b6', label: '> 30d', fn: d => d > 30, cls: 'text-rose-800 border-rose-300' }
+      ];
+      document.getElementById('agingBucketsGrid').innerHTML = buckets.map(b => {
+        const cnt = openAll.filter(r => b.fn(ageDays(r))).length;
+        const act = activeAgingBucket === b.k;
+        return `
+          <div onclick="setAgingBucket('${act ? 'ALL' : b.k}')" class="card p-3 cursor-pointer transition ${act ? 'ring-2 ring-[#0B5CAD]' : ''} ${b.cls}">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${b.label}</p>
+            <p class="text-2xl font-bold tabular-nums mt-0.5">${cnt}</p>
+          </div>`;
+      }).join('');
+
+      // Open Aging by Area
+      destroyChart('openArea');
+      const oaMap = {};
+      openAll.forEach(r => {
+        const d = ageDays(r);
+        if (!oaMap[r.area]) oaMap[r.area] = [0, 0, 0];
+        if (d <= 3) oaMap[r.area][0]++; else if (d <= 7) oaMap[r.area][1]++; else oaMap[r.area][2]++;
+      });
+      const oaKeys = Object.keys(oaMap).sort((a, b) => (oaMap[b][0] + oaMap[b][1] + oaMap[b][2]) - (oaMap[a][0] + oaMap[a][1] + oaMap[a][2])).slice(0, 10);
+      charts.openArea = new Chart(document.getElementById('openAgingAreaChart'), {
+        type: 'bar', data: { labels: oaKeys, datasets: [
+          { label: '≤3d', data: oaKeys.map(k => oaMap[k][0]), backgroundColor: '#059669' },
+          { label: '3–7d', data: oaKeys.map(k => oaMap[k][1]), backgroundColor: '#D97706' },
+          { label: '>7d', data: oaKeys.map(k => oaMap[k][2]), backgroundColor: '#DC2626' }
+        ]},
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, ticks: { precision: 0 } } } }
+      });
+
+      // SLA by Service Type
+      const stMap = {};
+      filteredRecords.forEach(r => {
+        if (!stMap[r.serviceType]) stMap[r.serviceType] = { type: r.serviceType, total: 0, comp: 0, open: 0, tats: [] };
+        const s = stMap[r.serviceType];
+        s.total++;
+        if (r._isOpen) s.open++; else { s.comp++; if (r._tatHrs !== null) s.tats.push(r._tatHrs); }
+      });
+      const stList = Object.values(stMap).sort((a, b) => b.total - a.total);
+      destroyChart('slaType');
+      charts.slaType = new Chart(document.getElementById('slaTypeChart'), {
+        type: 'bar',
+        data: { labels: stList.map(s => s.type), datasets: [
+          { label: 'Median TAT (h)', data: stList.map(s => +(median(s.tats) || 0).toFixed(1)), backgroundColor: '#0B5CAD', borderRadius: 3 },
+          { label: 'Mean TAT (h)', data: stList.map(s => +(s.tats.length ? s.tats.reduce((a, b) => a + b, 0) / s.tats.length : 0).toFixed(1)), backgroundColor: '#7C3AED', borderRadius: 3 }
+        ]},
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { beginAtZero: true } } }
+      });
+      document.getElementById('slaTableBody').innerHTML = stList.map(s => {
+        const med = median(s.tats), mean = s.tats.length ? s.tats.reduce((a, b) => a + b, 0) / s.tats.length : null, p90 = percentile(s.tats, 90);
+        const s24 = s.tats.length ? Math.round((s.tats.filter(v => v <= 24).length / s.tats.length) * 100) : 0;
+        const s48 = s.tats.length ? Math.round((s.tats.filter(v => v <= 48).length / s.tats.length) * 100) : 0;
+        const over7 = s.tats.filter(v => v > 168).length;
+        return `
+          <tr>
+            <td class="px-4 py-2 font-semibold text-slate-900">${escapeHtml(s.type)}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${s.total}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${s.comp}</td>
+            <td class="px-3 py-2 text-right tabular-nums text-amber-700 font-semibold">${s.open}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${med !== null ? med.toFixed(1) + 'h' : '—'}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${mean !== null ? mean.toFixed(1) + 'h' : '—'}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${p90 !== null ? p90.toFixed(1) + 'h' : '—'}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${s24}%</td>
+            <td class="px-3 py-2 text-right tabular-nums">${s48}%</td>
+            <td class="px-3 py-2 text-right tabular-nums text-rose-700">${over7}</td>
+          </tr>`;
+      }).join('');
+
+      // Open Action Table
+      let rows = openAll;
+      if (activeAgingBucket !== 'ALL') {
+        const b = buckets.find(x => x.k === activeAgingBucket);
+        if (b) rows = openAll.filter(r => b.fn(ageDays(r)));
+      }
+      rows = [...rows].sort((a, b) => ageDays(b) - ageDays(a));
+      document.getElementById('openActionBadge').textContent = `${rows.length} open`;
+      const start = (openPage - 1) * openPageSize;
+      const pageRows = rows.slice(start, start + openPageSize);
+      document.getElementById('openActionBody').innerHTML = pageRows.length ? pageRows.map(r => {
+        const d = Math.floor(ageDays(r));
+        const badgeCls = d > 14 ? 'bg-rose-100 text-rose-800' : d > 7 ? 'bg-orange-100 text-orange-800' : 'bg-amber-100 text-amber-800';
+        return `
+          <tr onclick="openJobDrawer('${r._uid}')" class="hover:bg-blue-50/40 cursor-pointer">
+            <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${d}d</span></td>
+            <td class="px-3 py-2 font-mono font-semibold">${escapeHtml(r.serviceNo)}</td>
+            <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHtml(r.createdDisplay)}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.area)}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.serviceType)}</td>
+            <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(r.projectName)}</td>
+            <td class="px-3 py-2 font-mono">${escapeHtml(r.liftId || '—')}</td>
+            <td class="px-3 py-2 max-w-[200px] truncate" title="${escapeHtml(r.problem)}">${escapeHtml(r.problem || '—')}</td>
+            <td class="px-3 py-2">${escapeHtml(r.faultyPart || '—')}</td>
+            <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHtml(r._techs.join(', ') || 'Unassigned')}</td>
+            <td class="px-3 py-2 font-mono whitespace-nowrap">${escapeHtml(r.customerMobile || '—')}</td>
+            <td class="px-3 py-2 text-center" onclick="event.stopPropagation()">${r.attachmentUrl ? `<a href="${escapeHtml(r.attachmentUrl)}" target="_blank" rel="noopener" class="text-[#0B5CAD] hover:underline font-bold">Slip</a>` : '—'}</td>
+          </tr>`;
+      }).join('') : `<tr><td colspan="12" class="text-center py-6 text-slate-400">No open jobs in this view.</td></tr>`;
+      document.getElementById('openPageInfo').textContent = rows.length ? `Showing ${start + 1}–${Math.min(start + openPageSize, rows.length)} of ${rows.length}` : 'Showing 0';
+      const totalP = Math.max(1, Math.ceil(rows.length / openPageSize));
+      document.getElementById('openPagination').innerHTML = totalP > 1 ? `
+        <button onclick="openPage=${Math.max(1, openPage - 1)};renderBacklogTab()" class="px-2 py-1 rounded border border-slate-200 bg-white cursor-pointer">Prev</button>
+        <span class="px-2">${openPage}/${totalP}</span>
+        <button onclick="openPage=${Math.min(totalP, openPage + 1)};renderBacklogTab()" class="px-2 py-1 rounded border border-slate-200 bg-white cursor-pointer">Next</button>` : '';
+    }
+
+    // =========================================================================
+    // TAB 5: TECHNICIANS
+    // =========================================================================
+    function setTechCat(c) {
+      techCat = c;
+      document.querySelectorAll('.tcat-btn').forEach(b => {
+        b.className = b.dataset.tcat === c ? 'tcat-btn px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'tcat-btn px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      });
+      renderTechsTab();
+    }
+    function renderTechsTab() {
+      const tMap = {};
+      let totalAssign = 0, unassigned = 0;
+      const sizeDist = { '0': 0, '1': 0, '2': 0, '3': 0, '4+': 0 };
+
+      filteredRecords.forEach(r => {
+        const len = r._techs.length;
+        if (len === 0) { unassigned++; sizeDist['0']++; }
+        else if (len === 1) sizeDist['1']++;
+        else if (len === 2) sizeDist['2']++;
+        else if (len === 3) sizeDist['3']++;
+        else sizeDist['4+']++;
+
+        r._techs.forEach(tid => {
+          totalAssign++;
+          if (!tMap[tid]) tMap[tid] = { id: tid, cat: /^c-/i.test(tid) ? 'Contractual' : 'Regular', total: 0, lead: 0, sup: 0, rout: 0, cb: 0, other: 0, comp: 0, open: 0, tats: [], sat: 0, areas: {} };
+          const t = tMap[tid];
+          t.total++;
+          if (tid === r._leadTech) t.lead++; else t.sup++;
+          if (isRoutine(r)) t.rout++; else if (isCb(r)) t.cb++; else t.other++;
+          if (r._isOpen) t.open++; else { t.comp++; if (r._tatHrs !== null) t.tats.push(r._tatHrs); }
+          if (r._satGroup === 'Satisfied') t.sat++;
+          t.areas[r.area] = (t.areas[r.area] || 0) + 1;
+        });
+      });
+
+      const allT = Object.values(tMap);
+      document.getElementById('tKpiUnique').textContent = allT.length;
+      document.getElementById('tKpiReg').textContent = allT.filter(t => t.cat === 'Regular').length;
+      document.getElementById('tKpiCon').textContent = allT.filter(t => t.cat === 'Contractual').length;
+      document.getElementById('tKpiAssign').textContent = totalAssign;
+      document.getElementById('tKpiUnassign').textContent = unassigned;
+
+      const q = document.getElementById('techSearchInput').value.trim().toLowerCase();
+      const filteredT = allT.filter(t => (techCat === 'ALL' || t.cat === techCat) && (!q || t.id.toLowerCase().includes(q))).sort((a, b) => b.total - a.total);
+      const top20 = filteredT.slice(0, 20);
+
+      destroyChart('topTech');
+      charts.topTech = new Chart(document.getElementById('topTechChart'), {
+        type: 'bar', data: { labels: top20.map(t => t.id), datasets: [
+          { label: 'Routine', data: top20.map(t => t.rout), backgroundColor: '#0B5CAD' },
+          { label: 'Callback', data: top20.map(t => t.cb), backgroundColor: '#DC2626' },
+          { label: 'Other', data: top20.map(t => t.other), backgroundColor: '#7C3AED' }
+        ]},
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, onClick: (_, els) => { if (els.length) { setCrossFilter('tech', top20[els[0].index].id); switchTab('records'); } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } }, scales: { x: { stacked: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } } } }
+      });
+
+      destroyChart('teamSize');
+      charts.teamSize = new Chart(document.getElementById('teamSizeChart'), {
+        type: 'bar', data: { labels: Object.keys(sizeDist), datasets: [{ label: 'Jobs', data: Object.values(sizeDist), backgroundColor: '#059669', borderRadius: 4 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false } }, y: { ticks: { precision: 0 } } } }
+      });
+
+      document.getElementById('techTableBody').innerHTML = filteredT.length ? filteredT.map(t => {
+        const med = median(t.tats);
+        const s24 = t.tats.length ? Math.round((t.tats.filter(v => v <= 24).length / t.tats.length) * 100) : 0;
+        const pArea = Object.entries(t.areas).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+        return `
+          <tr onclick="setCrossFilter('tech', '${escapeHtml(t.id)}'); switchTab('records');" class="hover:bg-blue-50/40 cursor-pointer">
+            <td class="px-4 py-2 font-mono font-semibold text-slate-900">${escapeHtml(t.id)}</td>
+            <td class="px-3 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${t.cat === 'Contractual' ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'bg-blue-50 text-[#0B5CAD] border border-blue-200'}">${t.cat}</span></td>
+            <td class="px-3 py-2 text-right font-bold tabular-nums">${t.total}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${t.lead}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${t.sup}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${t.rout}</td>
+            <td class="px-3 py-2 text-right tabular-nums text-rose-700">${t.cb}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${t.other}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${t.comp}</td>
+            <td class="px-3 py-2 text-right tabular-nums text-amber-700">${t.open}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${med !== null ? med.toFixed(1) + 'h' : '—'}</td>
+            <td class="px-3 py-2 text-right tabular-nums">${s24}%</td>
+            <td class="px-3 py-2 text-right tabular-nums">${t.sat}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(pArea)}</td>
+          </tr>`;
+      }).join('') : `<tr><td colspan="14" class="text-center py-6 text-slate-400">No technicians match.</td></tr>`;
+    }
+
+    // =========================================================================
+    // TAB 6: JOB RECORDS
+    // =========================================================================
+    function setRecChip(c) { activeRecChip = c; recPage = 1; renderRecordsTab(); }
+    function changeRecPageSize(v) { recPageSize = v; recPage = 1; renderRecordsTab(); }
+    function sortRec(k) {
+      if (recSort.key === k) recSort.dir = recSort.dir === 'asc' ? 'desc' : 'asc';
+      else { recSort.key = k; recSort.dir = 'asc'; }
+      renderRecordsTab();
+    }
+    function renderRecordsTab() {
+      const chips = [
+        ['ALL', 'All'], ['OPEN', 'Open'], ['CB', 'Callbacks'], ['PARTS', 'Named Spare Parts'],
+        ['ERR', 'Error Codes'], ['NON_SAT', 'Non-Satisfied'], ['NO_LIFT', 'Missing Lift ID'], ['UNASSIGN', 'Unassigned']
+      ];
+      document.getElementById('recQuickChips').innerHTML = chips.map(([k, lbl]) => `
+        <button onclick="setRecChip('${k}')" class="px-2.5 py-1 rounded-full border font-medium cursor-pointer ${activeRecChip === k ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${lbl}</button>`).join('');
+
+      let rows = filteredRecords;
+      if (activeRecChip === 'OPEN') rows = rows.filter(r => r._isOpen);
+      else if (activeRecChip === 'CB') rows = rows.filter(isCb);
+      else if (activeRecChip === 'PARTS') rows = rows.filter(r => isNamedPart(r.faultyPart));
+      else if (activeRecChip === 'ERR') rows = rows.filter(r => r._errorCodes.length > 0);
+      else if (activeRecChip === 'NON_SAT') rows = rows.filter(r => r._satGroup === 'Moderate' || r._satGroup === 'Dissatisfied');
+      else if (activeRecChip === 'NO_LIFT') rows = rows.filter(r => !r.liftId);
+      else if (activeRecChip === 'UNASSIGN') rows = rows.filter(r => !r._techs.length);
+
+      rows = [...rows].sort((a, b) => {
+        const k = recSort.key;
+        const num = k === 'sl' || k === '_createdMs' || k === '_endMs' || k === '_tatHrs';
+        const va = num ? (a[k] ?? -9999999999999) : String(a[k] || '').toLowerCase();
+        const vb = num ? (b[k] ?? -9999999999999) : String(b[k] || '').toLowerCase();
+        return va < vb ? (recSort.dir === 'asc' ? -1 : 1) : va > vb ? (recSort.dir === 'asc' ? 1 : -1) : 0;
+      });
+
+      const total = rows.length;
+      const limit = recPageSize === 'ALL' ? (total || 1) : Number(recPageSize);
+      const totalP = Math.max(1, Math.ceil(total / limit));
+      if (recPage > totalP) recPage = totalP;
+      const start = (recPage - 1) * limit;
+      const end = recPageSize === 'ALL' ? total : Math.min(start + limit, total);
+      const pageRows = rows.slice(start, end);
+
+      document.getElementById('recTableBody').innerHTML = pageRows.length ? pageRows.map(r => `
+        <tr onclick="openJobDrawer('${r._uid}')" class="hover:bg-blue-50/40 cursor-pointer">
+          <td class="px-3 py-2 text-slate-500 tabular-nums">${r.sl}</td>
+          <td class="px-3 py-2 font-mono font-semibold whitespace-nowrap">${escapeHtml(r.serviceNo)}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.area)}</td>
+          <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(r.projectName)}</td>
+          <td class="px-3 py-2 font-mono whitespace-nowrap">${escapeHtml(r.liftId || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${r.capacityKg || '—'}/${escapeHtml(r.stops || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.serviceType)}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.problemType)}</td>
+          <td class="px-3 py-2 max-w-[200px] truncate" title="${escapeHtml(r.problem)}">${escapeHtml(r.problem || '—')}</td>
+          <td class="px-3 py-2 max-w-[140px] truncate" title="${escapeHtml(r.faultyPart)}">${escapeHtml(r.faultyPart || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHtml(r.createdDisplay || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${r._isOpen ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">OPEN</span>' : escapeHtml(r.endDisplay)}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${r._tatHrs !== null ? r._tatHrs.toFixed(1) : '—'}</td>
+          <td class="px-3 py-2 whitespace-nowrap text-slate-600">${escapeHtml(r._techs.join(', ') || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r._satGroup)}</td>
+          <td class="px-3 py-2 max-w-[160px] truncate text-slate-500" title="${escapeHtml(r.remarks)}">${escapeHtml(r.remarks || '—')}</td>
+          <td class="px-3 py-2 text-center" onclick="event.stopPropagation()">${r.attachmentUrl ? `<a href="${escapeHtml(r.attachmentUrl)}" target="_blank" rel="noopener" class="text-[#0B5CAD] hover:underline font-bold">Slip</a>` : '—'}</td>
+        </tr>`).join('') : `<tr><td colspan="17" class="text-center py-8 text-slate-400">No job records match current filter.</td></tr>`;
+
+      document.getElementById('recPageInfo').textContent = total ? `Showing ${start + 1} to ${end} of ${total} entries` : 'Showing 0 entries';
+      const pg = document.getElementById('recPagination');
+      if (totalP <= 1 || recPageSize === 'ALL') { pg.innerHTML = ''; return; }
+      pg.innerHTML = `
+        <button onclick="recPage=${Math.max(1, recPage - 1)};renderRecordsTab()" class="px-2.5 py-1 rounded border border-slate-200 bg-white cursor-pointer">Prev</button>
+        <span class="px-2">Page ${recPage} / ${totalP}</span>
+        <button onclick="recPage=${Math.min(totalP, recPage + 1)};renderRecordsTab()" class="px-2.5 py-1 rounded border border-slate-200 bg-white cursor-pointer">Next</button>`;
+    }
+
+    // Job Detail Side Drawer
+    function openJobDrawer(uid) {
+      const r = allRecords.find(x => x._uid === uid);
+      if (!r) return;
+      document.getElementById('drawerSubtitle').textContent = `Service Job ${r.serviceNo}`;
+      document.getElementById('drawerTitle').textContent = r.projectName || r.serviceNo;
+      const kv = [
+        ['SL', r.sl],
+        ['Service No', r.serviceNo],
+        ['Area', r.area],
+        ['Lift ID', r.liftId || '—'],
+        ['Capacity / Stops', `${r.capacityKg || '—'} KG / ${r.stops || '—'}`],
+        ['Service Type', r.serviceType],
+        ['Problem Type', r.problemType],
+        ['Expert Found Problem', r.problem || '—'],
+        ['Faulty Spare Part', r.faultyPart || '—'],
+        ['Created Date', r.createdDisplay || '—'],
+        ['Services End Date', r._isOpen ? 'OPEN' : r.endDisplay],
+        ['TAT Duration', fmtDurationHrs(r._tatHrs)],
+        ['Satisfaction', `${r._satGroup}${r.satisfactionRaw ? ` (${r.satisfactionRaw})` : ''}`],
+        ['Remarks', r.remarks || '—']
+      ];
+      document.getElementById('drawerBody').innerHTML = `
+        ${r._errorCodes.length ? `<div class="p-3 rounded-lg bg-rose-50 border border-rose-200"><p class="text-[10px] font-bold uppercase text-rose-700 mb-1">Error Codes Detected</p><div class="flex flex-wrap gap-1">${r._errorCodes.map(c => `<span class="px-2 py-0.5 rounded-full bg-white border border-rose-200 text-rose-700 font-bold text-[10px]">${escapeHtml(c)}</span>`).join('')}</div></div>` : ''}
+        <div class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+          ${kv.map(([k, v]) => `<div class="flex justify-between gap-4 px-3 py-2 bg-white"><span class="text-slate-500 font-medium">${escapeHtml(k)}</span><span class="text-slate-900 font-semibold text-right max-w-[65%] break-words">${escapeHtml(v)}</span></div>`).join('')}
+          <div class="flex justify-between items-center gap-4 px-3 py-2 bg-white"><span class="text-slate-500 font-medium">Customer Mobile</span><span class="flex items-center gap-2 font-mono font-semibold">${escapeHtml(r.customerMobile || '—')} ${r.customerMobile ? `<button onclick="copyText('${escapeHtml(r.customerMobile)}')" class="text-[10px] text-[#0B5CAD] underline cursor-pointer">Copy</button>` : ''}</span></div>
+          <div class="flex justify-between items-center gap-4 px-3 py-2 bg-white"><span class="text-slate-500 font-medium">Service Mobile</span><span class="flex items-center gap-2 font-mono font-semibold">${escapeHtml(r.serviceMobile || '—')} ${r.serviceMobile ? `<button onclick="copyText('${escapeHtml(r.serviceMobile)}')" class="text-[10px] text-[#0B5CAD] underline cursor-pointer">Copy</button>` : ''}</span></div>
+          <div class="flex justify-between gap-4 px-3 py-2 bg-white"><span class="text-slate-500 font-medium">Technicians</span><span class="text-right">${r._techs.length ? r._techs.map(t => `<span class="inline-block ml-1 mb-0.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-800">${escapeHtml(t)} ${t === r._leadTech ? '(Lead)' : '(Support)'}</span>`).join('') : 'Unassigned'}</span></div>
+        </div>
+        ${r.attachmentUrl ? `<a href="${escapeHtml(r.attachmentUrl)}" target="_blank" rel="noopener" class="block w-full text-center px-4 py-2 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white font-semibold transition">Open Attachment Slip</a>` : ''}`;
+      document.getElementById('sideDrawer').classList.remove('hidden');
+    }
+    function closeDrawer() { document.getElementById('sideDrawer').classList.add('hidden'); }
+
+    // Data Quality Modal
+    function openQualityModal() {
+      const n = allRecords.length || 1;
+      const cards = [
+        ['Detected Format', dqStats.format || '—'],
+        ['Rows Parsed', dqStats.rowsParsed],
+        ['Dupes Removed', dqStats.duplicatesRemoved],
+        ['Phones Fixed', dqStats.phonesFixed],
+        ['Negative TAT', dqStats.negativeTatCount],
+        ['Problem Variants Merged', dqStats.problemVariantsMerged]
+      ];
+      document.getElementById('dqSummaryGrid').innerHTML = cards.map(([l, v]) => `
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-3">
+          <p class="text-[10px] font-semibold uppercase text-slate-500">${l}</p>
+          <p class="text-lg font-bold text-slate-900 mt-0.5">${escapeHtml(v)}</p>
+        </div>`).join('');
+
+      const fields = [
+        ['Lift ID', r => Boolean(r.liftId)],
+        ['Capacity (KG)', r => r.capacityKg !== null],
+        ['Stops', r => Boolean(r.stops)],
+        ['Faulty Part', r => Boolean(r.faultyPart)],
+        ['Problem', r => Boolean(r.problem)],
+        ['End Date (Closed)', r => !r._isOpen],
+        ['Satisfaction', r => r._satGroup !== 'Unrated'],
+        ['Assigned Tech (By 1)', r => r._techs.length > 0]
+      ];
+      document.getElementById('dqCompletenessGrid').innerHTML = fields.map(([lbl, fn]) => {
+        const cnt = allRecords.filter(fn).length;
+        const pct = Math.round((cnt / n) * 100);
+        return `
+          <div class="rounded-lg border border-slate-200 p-2.5 text-xs">
+            <div class="flex justify-between mb-1"><span class="font-medium text-slate-700">${lbl}</span><span class="font-bold tabular-nums">${pct}% (${cnt})</span></div>
+            <div class="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-[#0B5CAD] rounded-full" style="width:${pct}%"></div></div>
+          </div>`;
+      }).join('');
+      showModal('qualityModal');
+    }
+
+    // =========================================================================
+    // EXPORTS (Multi-sheet .xlsx + UTF-8 BOM CSV)
+    // =========================================================================
+    function getExportRows() {
+      return filteredRecords.map(r => ({
+        'SL': r.sl, 'Service No': r.serviceNo, 'Area': r.area, 'Project Name': r.projectName,
+        'Lift ID': r.liftId, 'Capacity (KG)': r.capacityKg ?? '', 'Stops': r.stops,
+        'Service Type': r.serviceType, 'Problem Type': r.problemType, 'Expert Found Problem': r.problem,
+        'Faulty Spare Parts': r.faultyPart, 'Customer Mobile': r.customerMobile, 'Service Mobile': r.serviceMobile,
+        'Created Date': r.createdDisplay, 'End Date': r.endDisplay, 'TAT (hrs)': r._tatHrs !== null ? +r._tatHrs.toFixed(2) : '',
+        'Technicians': r._techs.join(', '), 'Satisfaction': r._satGroup, 'Satisfaction Raw': r.satisfactionRaw,
+        'Error Codes': r._errorCodes.join(', '), 'Remarks': r.remarks, 'Attachment URL': r.attachmentUrl
+      }));
+    }
+    function exportCleanXlsx() {
+      if (!filteredRecords.length) { toast('No jobs to export.'); return; }
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.json_to_sheet(getExportRows());
+      const rng = XLSX.utils.decode_range(ws1['!ref']);
+      for (let R = rng.s.r + 1; R <= rng.e.r; R++) {
+        [11, 12].forEach(c => {
+          const ref = XLSX.utils.encode_cell({ r: R, c });
+          if (ws1[ref]) { ws1[ref].t = 's'; ws1[ref].z = '@'; }
+        });
+      }
+      XLSX.utils.book_append_sheet(wb, ws1, 'Clean Jobs');
+
+      const openRows = filteredRecords.filter(r => r._isOpen).map(r => ({
+        'Age (Days)': Math.floor(ageDays(r)), 'Service No': r.serviceNo, 'Area': r.area,
+        'Project Name': r.projectName, 'Lift ID': r.liftId, 'Problem': r.problem, 'Techs': r._techs.join(', ')
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(openRows.length ? openRows : [{ Note: 'No open jobs' }]), 'Open Backlog');
+
+      const iso = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(wb, `Lift_Fault_Service_Report_${iso}.xlsx`);
+      toast('Exported clean Excel workbook.');
+    }
+    function exportCleanCsv() {
+      if (!filteredRecords.length) { toast('No jobs to export.'); return; }
+      const rows = getExportRows();
+      const headers = Object.keys(rows[0]);
+      const lines = [headers.join(',')];
+      rows.forEach(o => lines.push(headers.map(h => `"${String(o[h] ?? '').replace(/"/g, '""')}"`).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Lift_Fault_Service_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Exported UTF-8 CSV (Bengali ready).');
+    }
+  </script>
+</body>
+</html>
