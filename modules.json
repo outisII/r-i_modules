@@ -58,5 +58,15 @@
     "icon": "🛠️",
     "iconImg": "icons/1798092249552_R&I_(Electrical)_logo.png",
     "passHash": ""
+  },
+  {
+    "title": "Lift service report dashboard",
+    "category": "Report",
+    "type": "file",
+    "file": "Lift service report dashboard.html",
+    "url": "",
+    "icon": "⚙️",
+    "iconImg": "",
+    "passHash": ""
   }
 ]
