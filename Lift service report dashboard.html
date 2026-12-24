@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lift Service Report — Walton Lift</title>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) for 100% local Excel parsing & 3-sheet export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Chart.js 4.4.3 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            brand: {
+              DEFAULT: '#0B5CAD',
+              dark: '#084785',
+              light: '#EFF6FF',
+              border: '#BFDBFE'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #F8FAFC; color: #0F172A; font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .card { background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 0.75rem; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03); }
+    .sticky-th th { position: sticky; top: 0; z-index: 10; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+    .drop-active { border-color: #0B5CAD !important; background-color: #EFF6FF !important; }
+    .tab-btn-active { color: #0B5CAD; border-bottom-color: #0B5CAD; font-weight: 600; }
+    .drawer-backdrop { background: rgba(15, 23, 42, 0.38); backdrop-filter: blur(2px); }
+    @keyframes slideInRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+    .drawer-panel { animation: slideInRight 0.2s ease-out; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- ==================== GLOBAL TOP BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-2.5">
+    <div class="max-w-[1600px] mx-auto space-y-2">
+      <!-- HEADER ROW 1: Icon + Title + Date Range Pill ONLY (No filename badge, no profile badge) -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#0B5CAD] text-white flex items-center justify-center flex-shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="4" y="3" width="16" height="18" rx="2"></rect>
+            <line x1="12" y1="3" x2="12" y2="21"></line>
+            <path d="M8 10l-1.5 1.5L8 13M16 10l1.5 1.5L16 13"></path>
+          </svg>
+        </div>
+        <div class="min-w-0 leading-tight">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight truncate">Lift Service Report</h1>
+            <span id="headerRangeBadge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-blue-50 text-[#0B5CAD] border border-blue-200"></span>
+          </div>
+          <p class="text-[11px] text-slate-500 truncate">Walton Lift &bull; Operational Handover &amp; Agreement Tracker</p>
+        </div>
+      </div>
+
+      <!-- HEADER ROW 2: ACTION BAR (Visible only after data is imported) -->
+      <div id="headerActionBar" class="hidden flex-wrap items-center gap-2 pt-1.5 border-t border-slate-100">
+        <button id="cleaningPillBtn" onclick="openQualityModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition cursor-pointer" title="View Cleaning Log &amp; Data Quality Issues">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          <span id="cleaningPillText">Cleaned: 0 top &middot; 0 footer &middot; 0 money cols dropped</span>
+        </button>
+
+        <button onclick="openImportModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Import / Append</span>
+        </button>
+
+        <button onclick="exportCleanXlsx()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white text-xs font-semibold transition cursor-pointer shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          <span>Export Clean .xlsx</span>
+        </button>
+
+        <button onclick="exportCleanCsv()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold transition cursor-pointer">
+          <span>CSV</span>
+        </button>
+
+        <button onclick="clearAllData()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold transition cursor-pointer">
+          <span>Clear Data</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== STRICT EMPTY INITIAL STATE ==================== -->
+  <main id="emptyStateView" class="flex-1 flex items-center justify-center p-4 sm:p-8">
+    <div class="w-full max-w-xl card p-6 sm:p-8">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 rounded-xl bg-blue-50 border border-blue-200 text-[#0B5CAD] mx-auto flex items-center justify-center mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+        </div>
+        <h2 class="text-xl font-bold text-slate-900">Import Lift Service Data</h2>
+        <p class="text-sm text-slate-500 mt-1">Upload an ERP Excel export or paste raw rows. Data appears only after import.</p>
+      </div>
+
+      <!-- Drag & Drop File Zone -->
+      <div id="emptyDropZone" class="border-2 border-dashed border-slate-300 rounded-xl p-8 text-center transition cursor-pointer hover:border-[#0B5CAD] hover:bg-blue-50/40" onclick="document.getElementById('emptyFileInput').click()">
+        <input id="emptyFileInput" type="file" accept=".xlsx,.xls,.csv,.tsv" class="hidden" onchange="handleFileSelect(event, 'replace')" />
+        <p class="text-sm font-semibold text-slate-800">Drag &amp; drop your file here, or <span class="text-[#0B5CAD] underline">browse</span></p>
+        <p class="text-xs text-slate-500 mt-1">Supports <span class="font-medium text-slate-700">.xlsx</span>, <span class="font-medium text-slate-700">.xls</span>, <span class="font-medium text-slate-700">.csv</span>, <span class="font-medium text-slate-700">.tsv</span></p>
+      </div>
+
+      <!-- Paste Button -->
+      <div class="mt-4 flex items-center justify-center">
+        <button onclick="openPasteModal('replace')" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition cursor-pointer">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          Paste Raw Excel or Portal Text
+        </button>
+      </div>
+
+      <!-- 4-point Automatic Cleaning Summary -->
+      <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-600">
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Strips portal noise, URLs &amp; footers</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Drops all money &amp; financial columns</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Normalizes CSM names, phones &amp; dates</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0 mt-0.5 text-[10px] font-bold">&#10003;</span>
+          <span>Flags blank units &amp; anomalies</span>
+        </div>
+      </div>
+
+      <p class="mt-5 text-center text-[11px] text-slate-400">
+        Processed 100% locally in your browser &mdash; files are never uploaded anywhere.
+      </p>
+    </div>
+  </main>
+
+  <!-- ==================== POST-IMPORT DASHBOARD VIEW ==================== -->
+  <div id="dashboardView" class="hidden flex-1 flex flex-col">
+    <!-- Multi-sheet Selector (shown only if Excel workbook has >= 2 populated sheets) -->
+    <div id="sheetSelectorBar" class="hidden bg-blue-50 border-b border-blue-200 px-4 sm:px-6 py-2">
+      <div class="max-w-[1600px] mx-auto flex flex-wrap items-center gap-2 text-xs text-slate-700">
+        <span class="font-semibold text-[#0B5CAD]">Workbook Sheet:</span>
+        <select id="sheetSelectDropdown" onchange="switchWorkbookSheet(this.value)" class="px-2.5 py-1 rounded-lg border border-blue-200 bg-white text-xs font-medium text-slate-800 cursor-pointer"></select>
+        <span id="sheetInfoHint" class="text-[11px] text-slate-500"></span>
+      </div>
+    </div>
+
+    <!-- ==================== FILTER BAR ==================== -->
+    <section class="bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
+      <div class="max-w-[1600px] mx-auto space-y-2.5">
+        <!-- Row 1: STRICTLY Date Field + From + To + All + Right Counter Pill -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="dateFieldSelect" onchange="applyFilters()" aria-label="Date Field" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500/30">
+              <option value="handoverDate">Handover Date</option>
+              <option value="agreementDate">Agreement Date</option>
+              <option value="creationDate">Creation Date</option>
+              <option value="updatedDate">Updated Date</option>
+            </select>
+
+            <input id="fromDateInput" type="date" onchange="onManualDateChange()" aria-label="From Date" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+
+            <input id="toDateInput" type="date" onchange="onManualDateChange()" aria-label="To Date" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+
+            <button id="dateAllBtn" onclick="clearDateFilter()" class="px-3 py-1.5 rounded-lg bg-[#0B5CAD] text-white border border-[#0B5CAD] text-xs font-semibold transition cursor-pointer">All</button>
+          </div>
+
+          <span id="filterCounterBadge" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold tabular-nums whitespace-nowrap">Showing 0 of 0 records</span>
+        </div>
+
+        <!-- Row 2: Search + 4 Dropdowns -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 pt-2 border-t border-slate-100">
+          <div class="lg:col-span-4 relative">
+            <svg class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="searchInput" type="text" oninput="applyFilters()" placeholder="Search party, service ID, code, mobile, CSM, remarks..." class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+          </div>
+          <div class="lg:col-span-2">
+            <select id="csmFilter" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer">
+              <option value="ALL">CSM: All (0)</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="statusFilter" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer">
+              <option value="ALL">Service Status: All</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="stageFilter" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer">
+              <option value="ALL">Stage: All</option>
+              <option value="Both">Both</option>
+              <option value="Handover Only">Handover Only</option>
+              <option value="Agreement Only">Agreement Only</option>
+              <option value="Pending Both">Pending Both</option>
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <select id="freeTermFilter" onchange="applyFilters()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-800 cursor-pointer">
+              <option value="ALL">Free Term: All</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Active CSM Filter Pill -->
+        <div id="activeCsmPillRow" class="hidden items-center gap-2 pt-1">
+          <span class="text-[11px] text-slate-500">Filtered CSM:</span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#0B5CAD] border border-blue-200 text-xs font-medium">
+            <span id="activeCsmPillLabel"></span>
+            <button onclick="clearCsmPill()" class="font-bold hover:text-blue-900 cursor-pointer">&times;</button>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== NAVIGATION TABS (EXACTLY 3 TABS) ==================== -->
+    <nav class="bg-white border-b border-slate-200 px-4 sm:px-6 overflow-x-auto">
+      <div class="max-w-[1600px] mx-auto flex items-center gap-1 min-w-max">
+        <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn tab-btn-active px-4 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Overview</button>
+        <button data-tab="csm" onclick="switchTab('csm')" class="tab-btn px-4 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">CSM Portfolio</button>
+        <button data-tab="pipeline" onclick="switchTab('pipeline')" class="tab-btn px-4 py-2.5 text-xs sm:text-sm border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer">Handover &amp; Agreement</button>
+      </div>
+    </nav>
+
+    <!-- ==================== MAIN TAB CONTENT ==================== -->
+    <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-5">
+
+      <!-- ==================== TAB 1: OVERVIEW ==================== -->
+      <section id="tab-overview" class="tab-pane space-y-5">
+        <!-- EXACTLY 4 KPI CARDS -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Lift Units</p>
+            <p id="kpiTotalUnits" class="text-3xl font-bold text-slate-900 tabular-nums mt-1.5">0</p>
+            <p id="kpiTotalUnitsSub" class="text-xs text-slate-500 mt-1.5">0 records</p>
+          </div>
+          <div class="card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">In Handover</p>
+            <p id="kpiInHandover" class="text-3xl font-bold text-[#0B5CAD] tabular-nums mt-1.5">0</p>
+            <p id="kpiInHandoverSub" class="text-xs text-slate-500 mt-1.5">0 records &middot; 0%</p>
+          </div>
+          <div class="card p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Agreement</p>
+            <p id="kpiWithAgreement" class="text-3xl font-bold text-[#059669] tabular-nums mt-1.5">0</p>
+            <p id="kpiWithAgreementSub" class="text-xs text-slate-500 mt-1.5">0 records &middot; 0%</p>
+          </div>
+          <div class="card p-5" style="border-color:#FDE68A; background-color:#FFFDF5;">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Handover Only (Gap)</p>
+            <p id="kpiHoGap" class="text-3xl font-bold text-[#D97706] tabular-nums mt-1.5">0</p>
+            <p id="kpiHoGapSub" class="text-xs text-amber-700/90 mt-1.5">0 records</p>
+          </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <!-- Lifts per CSM by Stage -->
+          <div class="lg:col-span-7 card p-4 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Lifts per CSM by Stage</h3>
+                <p class="text-[11px] text-slate-500">Click any bar to filter by CSM</p>
+              </div>
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
+                <button id="csmModeUnitsBtn" onclick="setCsmChartMode('units')" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer">Units</button>
+                <button id="csmModeRecordsBtn" onclick="setCsmChartMode('records')" class="px-2.5 py-1 rounded-md text-slate-600 cursor-pointer">Records</button>
+              </div>
+            </div>
+            <div class="relative h-72 w-full">
+              <canvas id="csmBarChart"></canvas>
+              <div id="csmBarEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No records match the current filter.</div>
+            </div>
+          </div>
+
+          <!-- Stage Split Doughnut + Status & Free Term Chips -->
+          <div class="lg:col-span-5 card p-4 flex flex-col justify-between gap-4">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Handover vs Agreement Stage Split</h3>
+              <p class="text-[11px] text-slate-500">Distribution of records across pipeline stages</p>
+            </div>
+            <div class="relative h-52 w-full">
+              <canvas id="stageDoughnutChart"></canvas>
+              <div id="stageDoughnutEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No records match the current filter.</div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-[11px]">
+              <div>
+                <p class="font-semibold text-slate-500 uppercase tracking-wider text-[10px] mb-1">Service Status</p>
+                <div id="statusStrip" class="flex flex-wrap gap-1.5"></div>
+              </div>
+              <div>
+                <p class="font-semibold text-slate-500 uppercase tracking-wider text-[10px] mb-1">Free Service Term</p>
+                <div id="freeTermStrip" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Trend Bar Chart -->
+        <div class="card p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 id="monthlyTrendTitle" class="text-sm font-bold text-slate-900">Monthly Trend &mdash; Handover Date</h3>
+              <p class="text-[11px] text-slate-500">Grouped dynamically by the selected Date Field</p>
+            </div>
+            <span id="refDateHint" class="text-[11px] text-slate-400"></span>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="monthlyTrendChart"></canvas>
+            <div id="monthlyTrendEmpty" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-400">No dated records match the current filter.</div>
+          </div>
+        </div>
+
+        <!-- Compact CSM Quick Ranking Table -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">CSM Quick Ranking</h3>
+              <p class="text-[11px] text-slate-500">Click any row to filter that CSM in Handover &amp; Agreement</p>
+            </div>
+            <button onclick="switchTab('csm')" class="text-xs font-semibold text-[#0B5CAD] hover:underline cursor-pointer">Full CSM Portfolio &rarr;</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px] font-semibold border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">CSM</th>
+                  <th class="px-3 py-2.5 text-right">Records</th>
+                  <th class="px-3 py-2.5 text-right">Units</th>
+                  <th class="px-4 py-2.5 min-w-[140px]">Share %</th>
+                  <th class="px-3 py-2.5 text-right">In Handover</th>
+                  <th class="px-3 py-2.5 text-right text-emerald-700">Agreement</th>
+                  <th class="px-3 py-2.5 text-right text-amber-700">Handover Only</th>
+                </tr>
+              </thead>
+              <tbody id="quickCsmBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: CSM PORTFOLIO ==================== -->
+      <section id="tab-csm" class="tab-pane hidden space-y-5">
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900">CSM Portfolio Breakdown</h3>
+            <p class="text-[11px] text-slate-500">Click column headers to sort &bull; Click any CSM row to view their lifts in Handover &amp; Agreement</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold select-none">
+                <tr>
+                  <th onclick="sortCsm('name')" class="px-4 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">CSM</th>
+                  <th onclick="sortCsm('empId')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Emp ID</th>
+                  <th onclick="sortCsm('records')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Records</th>
+                  <th onclick="sortCsm('units')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Reported Units</th>
+                  <th onclick="sortCsm('sharePct')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Share %</th>
+                  <th onclick="sortCsm('inHandover')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">In Handover</th>
+                  <th onclick="sortCsm('withAgreement')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Agreement</th>
+                  <th onclick="sortCsm('both')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-emerald-700 whitespace-nowrap">Both</th>
+                  <th onclick="sortCsm('hoOnly')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-amber-700 whitespace-nowrap">Handover Only</th>
+                  <th onclick="sortCsm('agOnly')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-violet-700 whitespace-nowrap">Agreement Only</th>
+                  <th onclick="sortCsm('pendingBoth')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Pending Both</th>
+                  <th onclick="sortCsm('agPct')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Agreement %</th>
+                  <th onclick="sortCsm('freeCnt')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">FREE</th>
+                  <th onclick="sortCsm('paidCnt')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">PAID</th>
+                  <th onclick="sortCsm('blankUnit')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 text-rose-600 whitespace-nowrap">Blank Unit</th>
+                </tr>
+              </thead>
+              <tbody id="csmPortfolioBody" class="divide-y divide-slate-100"></tbody>
+              <tfoot id="csmPortfolioFoot" class="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900"></tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Service In-Charge Breakdown -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900">Service In-Charge Breakdown</h3>
+            <p class="text-[11px] text-slate-500">Operational load grouped by Service In-Charge</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-slate-50 text-slate-600 uppercase text-[10px] font-semibold border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Service In-Charge</th>
+                  <th class="px-3 py-2.5">Emp ID</th>
+                  <th class="px-3 py-2.5 text-right">Records</th>
+                  <th class="px-3 py-2.5 text-right">Reported Units</th>
+                  <th class="px-3 py-2.5 text-right">In Handover</th>
+                  <th class="px-3 py-2.5 text-right">Agreement</th>
+                  <th class="px-3 py-2.5 text-right text-amber-700">Handover Only</th>
+                  <th class="px-3 py-2.5 text-right text-rose-600">Blank Unit</th>
+                </tr>
+              </thead>
+              <tbody id="inChargeBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: HANDOVER & AGREEMENT ==================== -->
+      <section id="tab-pipeline" class="tab-pane hidden space-y-5">
+        <!-- 4 Clickable Pipeline Bucket Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          <div onclick="setStageFilter('Both')" class="card p-4 border-emerald-200 hover:bg-emerald-50/40 cursor-pointer transition">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Both</p>
+            <p id="pipeBothUnits" class="text-2xl font-bold text-emerald-700 tabular-nums mt-1">0</p>
+            <p id="pipeBothSub" class="text-xs text-slate-500 mt-1">0 records &middot; 0% share</p>
+          </div>
+          <div onclick="setStageFilter('Handover Only')" class="card p-4 border-amber-200 hover:bg-amber-50/40 cursor-pointer transition">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-amber-800">Handover Only</p>
+            <p id="pipeHoUnits" class="text-2xl font-bold text-amber-700 tabular-nums mt-1">0</p>
+            <p id="pipeHoSub" class="text-xs text-slate-500 mt-1">0 records &middot; 0% share</p>
+          </div>
+          <div onclick="setStageFilter('Agreement Only')" class="card p-4 border-violet-200 hover:bg-violet-50/40 cursor-pointer transition">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-violet-700">Agreement Only</p>
+            <p id="pipeAgUnits" class="text-2xl font-bold text-violet-700 tabular-nums mt-1">0</p>
+            <p id="pipeAgSub" class="text-xs text-slate-500 mt-1">0 records &middot; 0% share</p>
+          </div>
+          <div onclick="setStageFilter('Pending Both')" class="card p-4 border-rose-200 hover:bg-rose-50/40 cursor-pointer transition">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-rose-700">Pending Both</p>
+            <p id="pipePbUnits" class="text-2xl font-bold text-rose-600 tabular-nums mt-1">0</p>
+            <p id="pipePbSub" class="text-xs text-slate-500 mt-1">0 records &middot; 0% share</p>
+          </div>
+        </div>
+
+        <!-- Free Service Expiry Outlook -->
+        <div class="card p-4">
+          <div class="mb-3">
+            <h3 class="text-sm font-bold text-slate-900">Free Service Expiry Outlook</h3>
+            <p class="text-[11px] text-slate-500">Calculated from Handover Date + Free Service (Month)</p>
+          </div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="rounded-lg bg-rose-50 border border-rose-200 p-3">
+              <p class="text-[10px] font-semibold uppercase text-rose-700">Ended</p>
+              <p id="expEnded" class="text-xl font-bold text-rose-700 tabular-nums mt-0.5">0</p>
+            </div>
+            <div class="rounded-lg bg-amber-50 border border-amber-200 p-3">
+              <p class="text-[10px] font-semibold uppercase text-amber-800">&le; 90 Days</p>
+              <p id="exp90" class="text-xl font-bold text-amber-700 tabular-nums mt-0.5">0</p>
+            </div>
+            <div class="rounded-lg bg-blue-50 border border-blue-200 p-3">
+              <p class="text-[10px] font-semibold uppercase text-[#0B5CAD]">3&ndash;12 Months</p>
+              <p id="exp365" class="text-xl font-bold text-[#0B5CAD] tabular-nums mt-0.5">0</p>
+            </div>
+            <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-3">
+              <p class="text-[10px] font-semibold uppercase text-emerald-700">&gt; 12 Months</p>
+              <p id="expOver" class="text-xl font-bold text-emerald-700 tabular-nums mt-0.5">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sortable, Paginated Records & Gap Follow-Up Table -->
+        <div class="card overflow-hidden">
+          <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Records &amp; Gap Follow-Up Table</h3>
+              <p class="text-[11px] text-slate-500">Click any row to open full operational details &bull; Zero financial columns</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="pipelineModeChips" class="flex flex-wrap items-center gap-1 text-[11px]">
+                <button data-pmode="ALL" onclick="setPipelineMode('ALL')" class="pmode-btn px-2.5 py-1 rounded-full border font-semibold bg-slate-900 text-white border-slate-900 cursor-pointer">All Filtered</button>
+                <button data-pmode="GAP" onclick="setPipelineMode('GAP')" class="pmode-btn px-2.5 py-1 rounded-full border font-medium bg-white text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer">Gaps Only: Missing Agreement</button>
+                <button data-pmode="AWAITING" onclick="setPipelineMode('AWAITING')" class="pmode-btn px-2.5 py-1 rounded-full border font-medium bg-white text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer">Awaiting Handover</button>
+                <button data-pmode="PENDING" onclick="setPipelineMode('PENDING')" class="pmode-btn px-2.5 py-1 rounded-full border font-medium bg-white text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer">Pending Both</button>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs text-slate-600 pl-2 border-l border-slate-200">
+                <span>Rows:</span>
+                <select id="pageSizeSelect" onchange="changePageSize(this.value)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-medium cursor-pointer text-xs">
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                  <option value="ALL">All</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto max-h-[580px]">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold select-none">
+                <tr>
+                  <th onclick="sortPipeline('sl')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">SL</th>
+                  <th onclick="sortPipeline('serviceId')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Service ID</th>
+                  <th onclick="sortPipeline('partyName')" class="px-3 py-2.5 min-w-[210px] cursor-pointer hover:bg-slate-100">Party Name</th>
+                  <th onclick="sortPipeline('othersCode')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Others Code</th>
+                  <th onclick="sortPipeline('mobile')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Mobile</th>
+                  <th onclick="sortPipeline('csmDisplay')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">CSM</th>
+                  <th onclick="sortPipeline('handoverDate')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Handover Date</th>
+                  <th onclick="sortPipeline('freeMonths')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Free (mo)</th>
+                  <th onclick="sortPipeline('estFreeEndDate')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Est. Free End</th>
+                  <th onclick="sortPipeline('agreementDate')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Agreement Date</th>
+                  <th onclick="sortPipeline('serviceStatus')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Status</th>
+                  <th onclick="sortPipeline('unit')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Unit</th>
+                  <th onclick="sortPipeline('daysSinceHandover')" class="px-3 py-2.5 text-right cursor-pointer hover:bg-slate-100 whitespace-nowrap">Days Since Handover</th>
+                  <th onclick="sortPipeline('stage')" class="px-3 py-2.5 cursor-pointer hover:bg-slate-100 whitespace-nowrap">Stage</th>
+                  <th class="px-3 py-2.5 min-w-[140px]">Remarks</th>
+                </tr>
+              </thead>
+              <tbody id="pipelineTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="px-4 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+            <span id="pipelinePageInfo">Showing 0 entries</span>
+            <div id="pipelinePagination" class="flex items-center gap-1 flex-wrap"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== CLEANING LOG & DATA QUALITY MODAL ==================== -->
+  <div id="qualityModal" class="hidden fixed inset-0 z-50 drawer-backdrop items-center justify-center p-4" onclick="if(event.target===this) closeQualityModal()">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Cleaning Log &amp; Data Quality Issues</h3>
+          <p class="text-[11px] text-slate-500">Zero financial values are ever stored or displayed</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="closeQualityModal(); openMappingModal();" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-xs font-semibold text-slate-700 cursor-pointer">Adjust Column Mapping</button>
+          <button onclick="closeQualityModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 text-lg font-bold cursor-pointer">&times;</button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-5">
+        <div id="cleaningSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+        <div id="droppedMoneyColsBox" class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs"></div>
+
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700">Flagged Records</h4>
+            <div id="issueChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-lg max-h-72">
+            <table class="w-full text-left border-collapse text-xs sticky-th">
+              <thead class="text-slate-600 uppercase text-[10px] font-semibold">
+                <tr>
+                  <th class="px-3 py-2 whitespace-nowrap">Service ID</th>
+                  <th class="px-3 py-2 min-w-[180px]">Party Name</th>
+                  <th class="px-3 py-2 whitespace-nowrap">CSM</th>
+                  <th class="px-3 py-2 whitespace-nowrap">Mobile</th>
+                  <th class="px-3 py-2 text-right whitespace-nowrap">Unit</th>
+                  <th class="px-3 py-2 whitespace-nowrap">Handover Date</th>
+                  <th class="px-3 py-2 whitespace-nowrap">Creation Date</th>
+                  <th class="px-3 py-2 min-w-[200px]">Flags</th>
+                </tr>
+              </thead>
+              <tbody id="qualityTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== IMPORT / APPEND MODAL ==================== -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 drawer-backdrop items-center justify-center p-4" onclick="if(event.target===this) closeImportModal()">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">Import or Append Data</h3>
+        <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center gap-4 text-xs font-medium text-slate-700">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="importMode" value="replace" checked class="text-[#0B5CAD]" />
+            <span>Replace current data</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="radio" name="importMode" value="append" class="text-[#0B5CAD]" />
+            <span>Append to current data</span>
+          </label>
+        </div>
+        <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-[#0B5CAD] hover:bg-blue-50/40 transition cursor-pointer" onclick="document.getElementById('modalFileInput').click()">
+          <input id="modalFileInput" type="file" accept=".xlsx,.xls,.csv,.tsv" class="hidden" onchange="handleModalFileSelect(event)" />
+          <p class="text-xs font-semibold text-slate-800">Click to select Excel, CSV, or TSV file</p>
+          <p class="text-[11px] text-slate-500 mt-1">.xlsx, .xls, .csv, .tsv</p>
+        </div>
+        <button onclick="closeImportModal(); openPasteModal(getSelectedImportMode());" class="w-full px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer">
+          Or Paste Raw Excel / Portal Text
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PASTE RAW TEXT MODAL ==================== -->
+  <div id="pasteModal" class="hidden fixed inset-0 z-50 drawer-backdrop items-center justify-center p-4" onclick="if(event.target===this) closePasteModal()">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Paste Raw Excel or Portal Text</h3>
+          <p class="text-[11px] text-slate-500">Tab-separated or comma-separated text copied straight from Excel or a browser report</p>
+        </div>
+        <button onclick="closePasteModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 flex-1 overflow-y-auto space-y-3">
+        <textarea id="pasteTextarea" rows="12" placeholder="Paste rows here (portal noise at top and footer totals at bottom will be cleaned automatically)..." class="w-full rounded-lg border border-slate-300 p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/30"></textarea>
+        <p id="pasteError" class="hidden text-xs text-rose-600 font-medium"></p>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button onclick="closePasteModal()" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+        <button onclick="processPastedText()" class="px-4 py-1.5 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white text-xs font-semibold cursor-pointer">Clean &amp; Load Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== COLUMN MAPPING MODAL ==================== -->
+  <div id="mappingModal" class="hidden fixed inset-0 z-50 drawer-backdrop items-center justify-center p-4" onclick="if(event.target===this) closeMappingModal()">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Adjust Column Mapping</h3>
+          <p class="text-[11px] text-slate-500">Map your sheet columns to operational fields. Financial columns are always excluded.</p>
+        </div>
+        <button onclick="closeMappingModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="font-semibold text-slate-700">Header Row Index (1-based):</label>
+          <input id="manualHeaderRowInput" type="number" min="1" class="w-20 px-2 py-1 rounded-lg border border-slate-300 text-xs" onchange="rebuildMappingSelectors(this.value - 1)" />
+        </div>
+        <div id="mappingGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button onclick="closeMappingModal()" class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+        <button onclick="applyManualMapping()" class="px-4 py-1.5 rounded-lg bg-[#0B5CAD] hover:bg-[#084785] text-white text-xs font-semibold cursor-pointer">Apply Mapping</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RECORD DETAIL DRAWER ==================== -->
+  <div id="detailDrawer" class="hidden fixed inset-0 z-50 drawer-backdrop flex justify-end" onclick="if(event.target===this) closeDrawer()">
+    <div class="drawer-panel bg-white w-full max-w-md h-full shadow-2xl border-l border-slate-200 flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Record Details (Operational)</p>
+          <h3 id="drawerTitle" class="text-sm font-bold text-slate-900 mt-0.5 truncate max-w-[300px]"></h3>
+        </div>
+        <button onclick="closeDrawer()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 text-lg font-bold cursor-pointer">&times;</button>
+      </div>
+      <div id="drawerBody" class="p-5 overflow-y-auto flex-1 space-y-4 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-xl"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & FINANCIAL STRIPPING REGEX
+    // =========================================================================
+    const FINANCIAL_REGEX = /\b(amount|sales|collection|balance|price|cost|fee|revenue|charge|tk|bdt)\b|paid\s*service\s*month/i;
+    const HEADER_KEYWORDS = [
+      'sl', 'service id', 'party name', 'others code', 'mobile', 'csm',
+      'service in-charge', 'handover date', 'free service', 'service agreement date',
+      'agreement date', 'service status', 'unit', 'general remarks',
+      'creation date', 'updated date', 'entered by', 'last updated by'
+    ];
+    const FOOTER_REGEX = /^(total\s*:?|grand\s*total|sub\s*total|showing\s+\d+|copyright|page\s+\d+)/i;
+
+    const MAPPING_FIELDS = [
+      { key: 'sl', label: 'SL', match: /^sl\b|^s\.?no\.?$/i },
+      { key: 'serviceId', label: 'Service ID', match: /service\s*id|^id$/i },
+      { key: 'partyName', label: 'Party Name', match: /party\s*name|project|organization|client|company/i },
+      { key: 'othersCode', label: 'Others Code', match: /others?\s*code|project\s*code|code/i },
+      { key: 'mobile', label: 'Mobile', match: /mobile|phone|contact/i },
+      { key: 'csm', label: 'CSM', match: /\bcsm\b|customer\s*service\s*manager/i },
+      { key: 'inCharge', label: 'Service In-Charge', match: /in[-\s]*charge/i },
+      { key: 'handoverDate', label: 'Handover Date', match: /handover\s*date|ho\s*date/i },
+      { key: 'freeMonths', label: 'Free Service (Month)', match: /free\s*service|free.*month/i },
+      { key: 'agreementDate', label: 'Service Agreement Date', match: /service\s*agreement\s*date|agreement\s*date/i },
+      { key: 'serviceStatus', label: 'Service Status', match: /service\s*status|^status$/i },
+      { key: 'unit', label: 'Unit', match: /^unit\b|units|qty|quantity/i },
+      { key: 'remarks', label: 'General Remarks', match: /remark|note/i },
+      { key: 'enteredBy', label: 'Entered By', match: /entered\s*by|created\s*by/i },
+      { key: 'creationDate', label: 'Creation Date', match: /creation\s*date|created\s*date/i },
+      { key: 'lastUpdatedBy', label: 'Last Updated By', match: /last\s*updated\s*by|updated\s*by/i },
+      { key: 'updatedDate', label: 'Updated Date', match: /updated\s*date/i }
+    ];
+
+    const TODAY = new Date();
+    const TODAY_ISO = `${TODAY.getFullYear()}-${String(TODAY.getMonth() + 1).padStart(2, '0')}-${String(TODAY.getDate()).padStart(2, '0')}`;
+
+    // =========================================================================
+    // STATE (strictly empty on initial load; NO localStorage persistence)
+    // =========================================================================
+    let rawWorkbook = null;
+    let rawSheetMatrix = [];
+    let activeHeaderIdx = 0;
+    let activeColMap = {};
+    let reportRangeText = '';
+    let pendingPasteMode = 'replace';
+
+    let allRecords = [];
+    let filteredRecords = [];
+    let cleaningLog = {
+      totalRawRows: 0,
+      topChromeRemoved: 0,
+      footerRowsRemoved: 0,
+      blankRowsSkipped: 0,
+      droppedFinancialCols: [],
+      phonesAutoFixed: 0,
+      csmNormalized: 0,
+      duplicatesDetected: 0
+    };
+
+    let activeTab = 'overview';
+    let csmChartMode = 'units';
+    let pipelineMode = 'ALL';      // 'ALL' | 'GAP' | 'AWAITING' | 'PENDING'
+    let activeIssueChip = 'ALL';
+    let csmSort = { key: 'units', dir: 'desc' };
+    let pipeSort = { key: 'sl', dir: 'asc' };
+    let currentPage = 1;
+    let pageSize = 25;
+
+    const charts = { csm: null, stage: null, monthly: null };
+
+    // =========================================================================
+    // UTILITIES
+    // =========================================================================
+    function escapeHtml(val) {
+      if (val === null || val === undefined) return '';
+      return String(val)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function cleanText(val) {
+      if (val === null || val === undefined) return '';
+      return String(val).replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function normalizePerson(val) {
+      const s = cleanText(val);
+      if (!s) return { display: '', name: '', empId: '', changed: false };
+      const normalized = s.replace(/\s*\(\s*/g, ' (').replace(/\s*\)\s*/g, ')').trim();
+      const m = normalized.match(/^(.*?)\s*\(([^)]+)\)$/);
+      return {
+        display: normalized,
+        name: m ? m[1].trim() : normalized,
+        empId: m ? m[2].trim() : '',
+        changed: normalized !== s
+      };
+    }
+
+    function normalizeMobile(val) {
+      let s = cleanText(val);
+      if (!s) return { value: '', fixed: false, invalid: false };
+      if (/^\d+\.0+$/.test(s)) s = s.replace(/\.0+$/, '');
+      let digits = s.replace(/[\s\-+()]/g, '');
+      if (digits.startsWith('88') && digits.length >= 12) digits = digits.slice(2);
+      let fixed = false;
+      if (/^1\d{9}$/.test(digits)) {
+        digits = '0' + digits;
+        fixed = true;
+      }
+      const valid = /^01\d{9}$/.test(digits);
+      return { value: digits || s, fixed, invalid: !valid };
+    }
+
+    function parseDateSafe(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number' && val > 1000 && val < 100000 && typeof XLSX !== 'undefined') {
+        const d = XLSX.SSF.parse_date_code(val);
+        if (d && d.y && d.m && d.d) {
+          return `${String(d.y).padStart(4, '0')}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+        }
+      }
+      const s = cleanText(val);
+      if (!s || s === '-' || /^n\/?a$/i.test(s) || /^null$/i.test(s)) return '';
+
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+
+      const monMap = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
+      m = s.match(/^(\d{1,2})[-\s\/]([A-Za-z]{3,})[-\s\/](\d{4})/);
+      if (m && monMap[m[2].slice(0, 3).toLowerCase()]) {
+        return `${m[3]}-${monMap[m[2].slice(0, 3).toLowerCase()]}-${m[1].padStart(2, '0')}`;
+      }
+
+      m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+      if (m) {
+        const d = parseInt(m[1], 10), mo = parseInt(m[2], 10);
+        if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+          return `${m[3]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+      }
+      return '';
+    }
+
+    function addCalendarMonths(iso, months) {
+      if (!iso || months === null || isNaN(months)) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      const totalM = (y * 12 + (m - 1)) + months;
+      const ny = Math.floor(totalM / 12);
+      const nm = (totalM % 12) + 1;
+      const lastDay = new Date(ny, nm, 0).getDate();
+      const nd = Math.min(d, lastDay);
+      return `${String(ny).padStart(4, '0')}-${String(nm).padStart(2, '0')}-${String(nd).padStart(2, '0')}`;
+    }
+
+    function daysBetweenIso(fromIso, toIso) {
+      if (!fromIso || !toIso) return null;
+      const [y1, m1, d1] = fromIso.split('-').map(Number);
+      const [y2, m2, d2] = toIso.split('-').map(Number);
+      return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86400000);
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      const [y, m, d] = iso.split('-');
+      const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `${d}-${names[Number(m) - 1] || m}-${y}`;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastT);
+      window._toastT = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    function parseDelimitedText(text) {
+      const sample = text.split(/\r?\n/).slice(0, 15).join('\n');
+      const sep = (sample.match(/\t/g) || []).length >= (sample.match(/,/g) || []).length ? '\t' : ',';
+      const rows = [];
+      let row = [], cur = '', inQ = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQ) {
+          if (ch === '"' && next === '"') { cur += '"'; i++; }
+          else if (ch === '"') inQ = false;
+          else cur += ch;
+        } else {
+          if (ch === '"') inQ = true;
+          else if (ch === sep) { row.push(cur); cur = ''; }
+          else if (ch === '\r' && next === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(cur); rows.push(row); row = []; cur = ''; }
+          else cur += ch;
+        }
+      }
+      if (cur.length > 0 || row.length > 0) { row.push(cur); rows.push(row); }
+      return rows;
+    }
+
+    // =========================================================================
+    // SMART WALTON ERP AUTO-CLEANER
+    // =========================================================================
+    function scoreHeaderRow(row) {
+      if (!row || !row.length) return 0;
+      let score = 0;
+      const seen = new Set();
+      row.forEach(cell => {
+        const txt = cleanText(cell).toLowerCase();
+        if (!txt) return;
+        HEADER_KEYWORDS.forEach(kw => {
+          if (!seen.has(kw) && (txt === kw || txt.includes(kw))) {
+            seen.add(kw);
+            score++;
+          }
+        });
+      });
+      return score;
+    }
+
+    function detectBestHeaderRow(matrix) {
+      let bestIdx = -1, bestScore = 0;
+      const limit = Math.min(150, matrix.length);
+      for (let i = 0; i < limit; i++) {
+        const s = scoreHeaderRow(matrix[i]);
+        if (s > bestScore) { bestScore = s; bestIdx = i; }
+      }
+      return { idx: bestIdx, score: bestScore };
+    }
+
+    function buildAutoColMap(headerRow) {
+      const map = {};
+      MAPPING_FIELDS.forEach(f => { map[f.key] = -1; });
+      const droppedFinancial = [];
+      headerRow.forEach((cell, idx) => {
+        const h = cleanText(cell);
+        if (!h) return;
+        if (FINANCIAL_REGEX.test(h)) {
+          droppedFinancial.push(h);
+          return;
+        }
+        MAPPING_FIELDS.forEach(f => {
+          if (map[f.key] === -1 && f.match.test(h)) map[f.key] = idx;
+        });
+      });
+      return { map, droppedFinancial };
+    }
+
+    function extractRangeAboveHeader(matrix, headerIdx) {
+      for (let i = 0; i < headerIdx; i++) {
+        const joined = (matrix[i] || []).map(cleanText).filter(Boolean).join(' ');
+        if (!joined || /^https?:\/\//i.test(joined)) continue;
+        if (/date\s*:/i.test(joined) && /to/i.test(joined)) return joined;
+      }
+      return '';
+    }
+
+    function cleanMatrixAndLoad(matrix, headerIdx, colMap, mode) {
+      const headerRow = matrix[headerIdx] || [];
+      const droppedFinancial = [];
+      headerRow.forEach(cell => {
+        const h = cleanText(cell);
+        if (h && FINANCIAL_REGEX.test(h)) droppedFinancial.push(h);
+      });
+
+      const foundRange = extractRangeAboveHeader(matrix, headerIdx);
+      if (mode !== 'append') reportRangeText = foundRange;
+      else if (foundRange && !reportRangeText) reportRangeText = foundRange;
+
+      const log = {
+        totalRawRows: matrix.length,
+        topChromeRemoved: headerIdx,
+        footerRowsRemoved: 0,
+        blankRowsSkipped: 0,
+        droppedFinancialCols: droppedFinancial,
+        phonesAutoFixed: 0,
+        csmNormalized: 0,
+        duplicatesDetected: 0
+      };
+
+      const parsed = [];
+      for (let r = headerIdx + 1; r < matrix.length; r++) {
+        const row = matrix[r];
+        if (!row || row.every(c => cleanText(c) === '')) {
+          log.blankRowsSkipped++;
+          continue;
+        }
+        const firstNonEmpty = cleanText(row.find(c => cleanText(c) !== '') || '');
+        if (FOOTER_REGEX.test(firstNonEmpty)) {
+          log.footerRowsRemoved++;
+          continue;
+        }
+
+        const get = (k) => (colMap[k] >= 0 ? row[colMap[k]] : '');
+        const serviceId = cleanText(get('serviceId'));
+        const partyName = cleanText(get('partyName'));
+
+        if ((!serviceId && !partyName) || /^https?:\/\//i.test(partyName)) {
+          log.footerRowsRemoved++;
+          continue;
+        }
+
+        const csmObj = normalizePerson(get('csm'));
+        if (csmObj.changed) log.csmNormalized++;
+        const icObj = normalizePerson(get('inCharge'));
+        const mobObj = normalizeMobile(get('mobile'));
+        if (mobObj.fixed) log.phonesAutoFixed++;
+
+        const rawUnit = cleanText(get('unit'));
+        let unit = null;
+        if (rawUnit !== '') {
+          const n = Number(rawUnit.replace(/,/g, ''));
+          if (!isNaN(n)) unit = n;
+        }
+
+        const rawFree = cleanText(get('freeMonths'));
+        let freeMonths = null;
+        if (rawFree !== '') {
+          const n = parseInt(rawFree, 10);
+          if (!isNaN(n)) freeMonths = n;
+        }
+
+        const handoverDate = parseDateSafe(get('handoverDate'));
+        const agreementDate = parseDateSafe(get('agreementDate'));
+        const creationDate = parseDateSafe(get('creationDate'));
+        const updatedDate = parseDateSafe(get('updatedDate'));
+        const estFreeEndDate = (handoverDate && freeMonths !== null) ? addCalendarMonths(handoverDate, freeMonths) : '';
+        const daysSinceHandover = handoverDate ? daysBetweenIso(handoverDate, TODAY_ISO) : null;
+
+        let stage = 'Pending Both';
+        if (handoverDate && agreementDate) stage = 'Both';
+        else if (handoverDate && !agreementDate) stage = 'Handover Only';
+        else if (!handoverDate && agreementDate) stage = 'Agreement Only';
+
+        const slRaw = cleanText(get('sl'));
+        const sl = (!isNaN(Number(slRaw)) && slRaw !== '') ? Number(slRaw) : (parsed.length + 1);
+
+        parsed.push({
+          _uid: `${Date.now()}_${r}_${Math.random().toString(36).slice(2, 6)}`,
+          sl,
+          serviceId,
+          partyName,
+          othersCode: cleanText(get('othersCode')),
+          mobile: mobObj.value,
+          mobileInvalid: mobObj.invalid,
+          csmDisplay: csmObj.display,
+          csmName: csmObj.name,
+          csmEmpId: csmObj.empId,
+          inChargeDisplay: icObj.display,
+          inChargeName: icObj.name,
+          inChargeEmpId: icObj.empId,
+          handoverDate,
+          freeMonths,
+          estFreeEndDate,
+          agreementDate,
+          serviceStatus: cleanText(get('serviceStatus')).toUpperCase(),
+          unit,
+          stage,
+          daysSinceHandover,
+          remarks: cleanText(get('remarks')),
+          enteredBy: cleanText(get('enteredBy')),
+          creationDate,
+          lastUpdatedBy: cleanText(get('lastUpdatedBy')),
+          updatedDate,
+          flags: []
+        });
+      }
+
+      if (mode === 'append' && allRecords.length > 0) {
+        allRecords = [...allRecords, ...parsed];
+        cleaningLog.totalRawRows += log.totalRawRows;
+        cleaningLog.topChromeRemoved += log.topChromeRemoved;
+        cleaningLog.footerRowsRemoved += log.footerRowsRemoved;
+        cleaningLog.blankRowsSkipped += log.blankRowsSkipped;
+        cleaningLog.droppedFinancialCols = [...new Set([...cleaningLog.droppedFinancialCols, ...log.droppedFinancialCols])];
+        cleaningLog.phonesAutoFixed += log.phonesAutoFixed;
+        cleaningLog.csmNormalized += log.csmNormalized;
+      } else {
+        allRecords = parsed;
+        cleaningLog = log;
+      }
+
+      computeQualityFlags();
+      showDashboardView();
+      populateDynamicDropdowns();
+      applyFilters();
+      toast(`Loaded ${parsed.length} clean operational records.`);
+    }
+
+    function computeQualityFlags() {
+      const sidCounts = {};
+      const keyCounts = {};
+      allRecords.forEach(r => {
+        if (r.serviceId) sidCounts[r.serviceId] = (sidCounts[r.serviceId] || 0) + 1;
+        const k = `${r.partyName.toLowerCase()}|${r.othersCode.toLowerCase()}|${r.handoverDate}`;
+        if (r.partyName) keyCounts[k] = (keyCounts[k] || 0) + 1;
+      });
+
+      let dupCount = 0;
+      allRecords.forEach(r => {
+        const flags = [];
+        if (r.unit === null || r.unit <= 0) flags.push('Blank/Zero Unit');
+        if (r.mobile && r.mobileInvalid) flags.push('Short/Invalid Mobile');
+        const k = `${r.partyName.toLowerCase()}|${r.othersCode.toLowerCase()}|${r.handoverDate}`;
+        if ((r.serviceId && sidCounts[r.serviceId] > 1) || (r.partyName && keyCounts[k] > 1)) {
+          flags.push('Possible Duplicate');
+          dupCount++;
+        }
+        if (r.creationDate && r.handoverDate && r.creationDate < r.handoverDate) {
+          flags.push('Early Creation Date');
+        }
+        if (!r.handoverDate) flags.push('Missing Handover Date');
+        if (!r.csmDisplay) flags.push('Missing CSM');
+        r.flags = flags;
+      });
+      cleaningLog.duplicatesDetected = dupCount;
+    }
+
+    // =========================================================================
+    // FILE, DRAG/DROP & PASTE HANDLERS
+    // =========================================================================
+    const dropZone = document.getElementById('emptyDropZone');
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.add('drop-active'); });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      dropZone.addEventListener(ev, e => { e.preventDefault(); dropZone.classList.remove('drop-active'); });
+    });
+    dropZone.addEventListener('drop', e => {
+      const file = e.dataTransfer.files[0];
+      if (file) readUploadedFile(file, 'replace');
+    });
+
+    function handleFileSelect(e, mode) {
+      const file = e.target.files[0];
+      if (file) readUploadedFile(file, mode);
+      e.target.value = '';
+    }
+    function handleModalFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) {
+        const mode = getSelectedImportMode();
+        closeImportModal();
+        readUploadedFile(file, mode);
+      }
+      e.target.value = '';
+    }
+    function getSelectedImportMode() {
+      const el = document.querySelector('input[name="importMode"]:checked');
+      return el ? el.value : 'replace';
+    }
+
+    function readUploadedFile(file, mode) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (ext === 'csv' || ext === 'tsv') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          rawWorkbook = null;
+          document.getElementById('sheetSelectorBar').classList.add('hidden');
+          ingestMatrix(parseDelimitedText(String(reader.result || '')), mode);
+        };
+        reader.readAsText(file);
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const wb = XLSX.read(new Uint8Array(reader.result), { type: 'array', cellDates: false, raw: true });
+          rawWorkbook = wb;
+          let bestSheet = wb.SheetNames[0], bestScore = -1;
+          const nonEmptySheets = [];
+          wb.SheetNames.forEach(name => {
+            const mat = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+            if (mat.some(r => r.some(c => cleanText(c) !== ''))) {
+              nonEmptySheets.push(name);
+              const d = detectBestHeaderRow(mat);
+              if (d.score > bestScore) { bestScore = d.score; bestSheet = name; }
+            }
+          });
+          const bar = document.getElementById('sheetSelectorBar');
+          if (nonEmptySheets.length >= 2) {
+            const sel = document.getElementById('sheetSelectDropdown');
+            sel.innerHTML = nonEmptySheets.map(n => `<option value="${escapeHtml(n)}" ${n === bestSheet ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+            document.getElementById('sheetInfoHint').textContent = `Auto-selected best matching sheet (${nonEmptySheets.length} sheets found)`;
+            bar.classList.remove('hidden');
+          } else {
+            bar.classList.add('hidden');
+          }
+          ingestMatrix(XLSX.utils.sheet_to_json(wb.Sheets[bestSheet], { header: 1, defval: '' }), mode);
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function switchWorkbookSheet(sheetName) {
+      if (!rawWorkbook || !rawWorkbook.Sheets[sheetName]) return;
+      ingestMatrix(XLSX.utils.sheet_to_json(rawWorkbook.Sheets[sheetName], { header: 1, defval: '' }), 'replace');
+    }
+
+    function ingestMatrix(matrix, mode) {
+      rawSheetMatrix = matrix;
+      const { idx, score } = detectBestHeaderRow(matrix);
+      if (score >= 3 && idx >= 0) {
+        activeHeaderIdx = idx;
+        const { map } = buildAutoColMap(matrix[idx]);
+        activeColMap = map;
+        cleanMatrixAndLoad(matrix, idx, map, mode);
+      } else {
+        activeHeaderIdx = 0;
+        openMappingModal();
+      }
+    }
+
+    // Modal helpers
+    function showModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
+    function hideModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+    function openPasteModal(mode) {
+      pendingPasteMode = mode || 'replace';
+      document.getElementById('pasteTextarea').value = '';
+      document.getElementById('pasteError').classList.add('hidden');
+      showModal('pasteModal');
+    }
+    function closePasteModal() { hideModal('pasteModal'); }
+    function processPastedText() {
+      const txt = document.getElementById('pasteTextarea').value;
+      if (!txt.trim()) {
+        const err = document.getElementById('pasteError');
+        err.textContent = 'Please paste some data first.';
+        err.classList.remove('hidden');
+        return;
+      }
+      closePasteModal();
+      rawWorkbook = null;
+      document.getElementById('sheetSelectorBar').classList.add('hidden');
+      ingestMatrix(parseDelimitedText(txt), pendingPasteMode);
+    }
+
+    function openImportModal() { showModal('importModal'); }
+    function closeImportModal() { hideModal('importModal'); }
+
+    function openQualityModal() { renderQualityModalContent(); showModal('qualityModal'); }
+    function closeQualityModal() { hideModal('qualityModal'); }
+
+    function openMappingModal() {
+      if (!rawSheetMatrix.length) return;
+      document.getElementById('manualHeaderRowInput').value = activeHeaderIdx + 1;
+      rebuildMappingSelectors(activeHeaderIdx);
+      showModal('mappingModal');
+    }
+    function closeMappingModal() { hideModal('mappingModal'); }
+    function rebuildMappingSelectors(hIdx) {
+      const idx = Math.max(0, Math.min(rawSheetMatrix.length - 1, hIdx));
+      const row = rawSheetMatrix[idx] || [];
+      const { map } = buildAutoColMap(row);
+      document.getElementById('mappingGrid').innerHTML = MAPPING_FIELDS.map(f => `
+        <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+          <label class="block text-[10px] font-semibold uppercase text-slate-500 mb-1">${escapeHtml(f.label)}</label>
+          <select data-map-key="${f.key}" class="map-sel w-full px-2 py-1 rounded border border-slate-300 bg-white text-xs">
+            <option value="-1">— Ignore —</option>
+            ${row.map((cell, ci) => {
+              const label = cleanText(cell) || `Column ${ci + 1}`;
+              if (FINANCIAL_REGEX.test(label)) return '';
+              return `<option value="${ci}" ${map[f.key] === ci ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+            }).join('')}
+          </select>
+        </div>`).join('');
+    }
+    function applyManualMapping() {
+      const hIdx = Math.max(0, (parseInt(document.getElementById('manualHeaderRowInput').value, 10) || 1) - 1);
+      const map = {};
+      document.querySelectorAll('.map-sel').forEach(sel => { map[sel.dataset.mapKey] = parseInt(sel.value, 10); });
+      activeHeaderIdx = hIdx;
+      activeColMap = map;
+      closeMappingModal();
+      cleanMatrixAndLoad(rawSheetMatrix, hIdx, map, 'replace');
+    }
+
+    // =========================================================================
+    // VIEW SWITCHING & RESET
+    // =========================================================================
+    function showDashboardView() {
+      document.getElementById('emptyStateView').classList.add('hidden');
+      document.getElementById('dashboardView').classList.remove('hidden');
+      const bar = document.getElementById('headerActionBar');
+      bar.classList.remove('hidden');
+      bar.classList.add('flex');
+
+      const rb = document.getElementById('headerRangeBadge');
+      if (reportRangeText) {
+        rb.textContent = reportRangeText;
+        rb.classList.remove('hidden');
+      } else {
+        rb.classList.add('hidden');
+      }
+
+      document.getElementById('cleaningPillText').textContent =
+        `Cleaned: ${cleaningLog.topChromeRemoved} top · ${cleaningLog.footerRowsRemoved} footer · ${cleaningLog.droppedFinancialCols.length} money cols dropped`;
+      document.getElementById('refDateHint').textContent = `Reference date: ${fmtDate(TODAY_ISO)}`;
+    }
+
+    function clearAllData() {
+      allRecords = [];
+      filteredRecords = [];
+      rawWorkbook = null;
+      rawSheetMatrix = [];
+      reportRangeText = '';
+      Object.values(charts).forEach(c => { if (c) c.destroy(); });
+      charts.csm = charts.stage = charts.monthly = null;
+
+      document.getElementById('dashboardView').classList.add('hidden');
+      document.getElementById('emptyStateView').classList.remove('hidden');
+      const bar = document.getElementById('headerActionBar');
+      bar.classList.add('hidden');
+      bar.classList.remove('flex');
+      document.getElementById('headerRangeBadge').classList.add('hidden');
+      document.getElementById('sheetSelectorBar').classList.add('hidden');
+      toast('Data cleared.');
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.toggle('tab-btn-active', b.dataset.tab === tab);
+      });
+      if (tab === 'overview') renderCharts();
+    }
+
+    // =========================================================================
+    // FILTERS (STRICTLY MINIMAL)
+    // =========================================================================
+    function populateDynamicDropdowns() {
+      const csmSel = document.getElementById('csmFilter');
+      const csms = [...new Set(allRecords.map(r => r.csmDisplay).filter(Boolean))].sort();
+      csmSel.innerHTML = `<option value="ALL">CSM: All (${csms.length})</option>` + csms.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      const stSel = document.getElementById('statusFilter');
+      const statuses = [...new Set(allRecords.map(r => r.serviceStatus).filter(Boolean))].sort();
+      stSel.innerHTML = `<option value="ALL">Service Status: All</option>` + statuses.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+      const ftSel = document.getElementById('freeTermFilter');
+      const terms = [...new Set(allRecords.map(r => r.freeMonths).filter(v => v !== null))].sort((a, b) => a - b);
+      ftSel.innerHTML = `<option value="ALL">Free Term: All</option>` + terms.map(t => `<option value="${t}">${t} mo</option>`).join('');
+    }
+
+    function updateAllBtnStyle() {
+      const from = document.getElementById('fromDateInput').value;
+      const to = document.getElementById('toDateInput').value;
+      const btn = document.getElementById('dateAllBtn');
+      const isAll = !from && !to;
+      btn.className = isAll
+        ? 'px-3 py-1.5 rounded-lg bg-[#0B5CAD] text-white border border-[#0B5CAD] text-xs font-semibold transition cursor-pointer'
+        : 'px-3 py-1.5 rounded-lg bg-white text-slate-700 border border-slate-300 hover:bg-slate-50 text-xs font-semibold transition cursor-pointer';
+    }
+
+    function clearDateFilter() {
+      document.getElementById('fromDateInput').value = '';
+      document.getElementById('toDateInput').value = '';
+      updateAllBtnStyle();
+      applyFilters();
+    }
+
+    function onManualDateChange() {
+      updateAllBtnStyle();
+      applyFilters();
+    }
+
+    function clearCsmPill() {
+      document.getElementById('csmFilter').value = 'ALL';
+      applyFilters();
+    }
+
+    function filterToCsmAndJump(csmDisplay) {
+      document.getElementById('csmFilter').value = csmDisplay;
+      applyFilters();
+      switchTab('pipeline');
+    }
+
+    function setStageFilter(stage) {
+      document.getElementById('stageFilter').value = stage;
+      pipelineMode = 'ALL';
+      updatePipelineModeButtons();
+      applyFilters();
+    }
+
+    function setPipelineMode(mode) {
+      pipelineMode = mode;
+      updatePipelineModeButtons();
+      currentPage = 1;
+      renderPipelineTab();
+    }
+
+    function updatePipelineModeButtons() {
+      document.querySelectorAll('.pmode-btn').forEach(btn => {
+        const act = btn.dataset.pmode === pipelineMode;
+        btn.className = act
+          ? 'pmode-btn px-2.5 py-1 rounded-full border font-semibold bg-slate-900 text-white border-slate-900 cursor-pointer'
+          : 'pmode-btn px-2.5 py-1 rounded-full border font-medium bg-white text-slate-700 border-slate-200 hover:bg-slate-50 cursor-pointer';
+      });
+    }
+
+    function applyFilters() {
+      const df = document.getElementById('dateFieldSelect').value;
+      const from = document.getElementById('fromDateInput').value;
+      const to = document.getElementById('toDateInput').value;
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const csm = document.getElementById('csmFilter').value;
+      const status = document.getElementById('statusFilter').value;
+      const stage = document.getElementById('stageFilter').value;
+      const ft = document.getElementById('freeTermFilter').value;
+      const hasRange = Boolean(from || to);
+
+      updateAllBtnStyle();
+
+      filteredRecords = allRecords.filter(r => {
+        if (csm !== 'ALL' && r.csmDisplay !== csm) return false;
+        if (status !== 'ALL' && r.serviceStatus !== status) return false;
+        if (stage !== 'ALL' && r.stage !== stage) return false;
+        if (ft !== 'ALL' && String(r.freeMonths) !== ft) return false;
+        if (q) {
+          const hay = [r.partyName, r.serviceId, r.othersCode, r.mobile, r.csmDisplay, r.inChargeDisplay, r.remarks].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        if (hasRange) {
+          const dv = r[df];
+          if (!dv) return false; // Exclude rows missing selected date when From/To is active
+          if (from && dv < from) return false;
+          if (to && dv > to) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('filterCounterBadge').textContent = `Showing ${filteredRecords.length} of ${allRecords.length} records`;
+      const pillRow = document.getElementById('activeCsmPillRow');
+      if (csm !== 'ALL') {
+        document.getElementById('activeCsmPillLabel').textContent = csm;
+        pillRow.classList.remove('hidden');
+        pillRow.classList.add('flex');
+      } else {
+        pillRow.classList.add('hidden');
+        pillRow.classList.remove('flex');
+      }
+
+      currentPage = 1;
+      renderAll();
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function sumUnits(arr) { return arr.reduce((s, r) => s + (r.unit !== null ? r.unit : 0), 0); }
+
+    function renderAll() {
+      renderKpis();
+      renderCharts();
+      renderCsmTables();
+      renderPipelineTab();
+    }
+
+    // EXACTLY 4 KPI CARDS
+    function renderKpis() {
+      const totalRec = filteredRecords.length;
+      const totalUnits = sumUnits(filteredRecords);
+      const blankUnits = filteredRecords.filter(r => r.unit === null || r.unit <= 0).length;
+
+      const ho = filteredRecords.filter(r => Boolean(r.handoverDate));
+      const ag = filteredRecords.filter(r => Boolean(r.agreementDate));
+      const hoGap = filteredRecords.filter(r => r.stage === 'Handover Only');
+      const pct = (n) => totalRec ? Math.round((n / totalRec) * 100) : 0;
+
+      document.getElementById('kpiTotalUnits').textContent = totalUnits;
+      document.getElementById('kpiTotalUnitsSub').textContent = blankUnits > 0
+        ? `${totalRec} records · ${blankUnits} blank unit`
+        : `${totalRec} records`;
+
+      document.getElementById('kpiInHandover').textContent = sumUnits(ho);
+      document.getElementById('kpiInHandoverSub').textContent = `${ho.length} records · ${pct(ho.length)}%`;
+
+      document.getElementById('kpiWithAgreement').textContent = sumUnits(ag);
+      document.getElementById('kpiWithAgreementSub').textContent = `${ag.length} records · ${pct(ag.length)}%`;
+
+      document.getElementById('kpiHoGap').textContent = sumUnits(hoGap);
+      document.getElementById('kpiHoGapSub').textContent = `${hoGap.length} records`;
+
+      // Status & Free Term strips
+      const stMap = {}, ftMap = {};
+      filteredRecords.forEach(r => {
+        const s = r.serviceStatus || 'Unspecified';
+        stMap[s] = (stMap[s] || 0) + 1;
+        const t = r.freeMonths !== null ? `${r.freeMonths} mo` : 'Blank';
+        ftMap[t] = (ftMap[t] || 0) + 1;
+      });
+      document.getElementById('statusStrip').innerHTML = Object.entries(stMap).length
+        ? Object.entries(stMap).map(([k, v]) => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">${escapeHtml(k)}: <strong>${v}</strong></span>`).join('')
+        : '<span class="text-slate-400">None</span>';
+      document.getElementById('freeTermStrip').innerHTML = Object.entries(ftMap).length
+        ? Object.entries(ftMap).map(([k, v]) => `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-[#0B5CAD] font-medium">${escapeHtml(k)}: <strong>${v}</strong></span>`).join('')
+        : '<span class="text-slate-400">None</span>';
+    }
+
+    function setCsmChartMode(mode) {
+      csmChartMode = mode;
+      document.getElementById('csmModeUnitsBtn').className = mode === 'units' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      document.getElementById('csmModeRecordsBtn').className = mode === 'records' ? 'px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm cursor-pointer' : 'px-2.5 py-1 rounded-md text-slate-600 cursor-pointer';
+      renderCharts();
+    }
+
+    function computeCsmStats() {
+      const map = {};
+      const totalUnitsAll = sumUnits(filteredRecords) || 1;
+      filteredRecords.forEach(r => {
+        const key = r.csmDisplay || 'Unassigned';
+        if (!map[key]) {
+          map[key] = {
+            name: key, empId: r.csmEmpId || '—', records: 0, units: 0,
+            inHandover: 0, withAgreement: 0, both: 0, hoOnly: 0, agOnly: 0, pendingBoth: 0,
+            freeCnt: 0, paidCnt: 0, blankUnit: 0,
+            bothRec: 0, hoOnlyRec: 0, agOnlyRec: 0, pbRec: 0
+          };
+        }
+        const m = map[key];
+        const u = r.unit !== null ? r.unit : 0;
+        m.records++;
+        m.units += u;
+        if (r.unit === null || r.unit <= 0) m.blankUnit++;
+        if (r.handoverDate) m.inHandover++;
+        if (r.agreementDate) m.withAgreement++;
+        if (r.stage === 'Both') { m.both += u; m.bothRec++; }
+        else if (r.stage === 'Handover Only') { m.hoOnly += u; m.hoOnlyRec++; }
+        else if (r.stage === 'Agreement Only') { m.agOnly += u; m.agOnlyRec++; }
+        else { m.pendingBoth += u; m.pbRec++; }
+        if (r.serviceStatus === 'FREE') m.freeCnt++;
+        else if (r.serviceStatus === 'PAID') m.paidCnt++;
+      });
+      return Object.values(map).map(m => ({
+        ...m,
+        sharePct: sumUnits(filteredRecords) ? (m.units / totalUnitsAll) * 100 : 0,
+        agPct: m.records ? Math.round((m.withAgreement / m.records) * 100) : 0
+      }));
+    }
+
+    function renderCharts() {
+      // 1. CSM Bar Chart
+      const csmEmpty = document.getElementById('csmBarEmpty');
+      if (charts.csm) { charts.csm.destroy(); charts.csm = null; }
+      const csmStats = computeCsmStats().sort((a, b) => csmChartMode === 'units' ? b.units - a.units : b.records - a.records);
+      if (!csmStats.length) {
+        csmEmpty.classList.remove('hidden');
+      } else {
+        csmEmpty.classList.add('hidden');
+        const labels = csmStats.map(s => s.name);
+        const isU = csmChartMode === 'units';
+        charts.csm = new Chart(document.getElementById('csmBarChart'), {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Both', data: csmStats.map(s => isU ? s.both : s.bothRec), backgroundColor: '#059669', borderRadius: 3 },
+              { label: 'Handover Only', data: csmStats.map(s => isU ? s.hoOnly : s.hoOnlyRec), backgroundColor: '#D97706', borderRadius: 3 },
+              { label: 'Agreement Only', data: csmStats.map(s => isU ? s.agOnly : s.agOnlyRec), backgroundColor: '#7C3AED', borderRadius: 3 },
+              { label: 'Pending Both', data: csmStats.map(s => isU ? s.pendingBoth : s.pbRec), backgroundColor: '#DC2626', borderRadius: 3 }
+            ]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            onClick: (_, els) => { if (els.length) filterToCsmAndJump(labels[els[0].index]); },
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: {
+              x: { stacked: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: '#F1F5F9' } },
+              y: { stacked: true, ticks: { font: { size: 11 } }, grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // 2. Stage Doughnut
+      const stEmpty = document.getElementById('stageDoughnutEmpty');
+      if (charts.stage) { charts.stage.destroy(); charts.stage = null; }
+      if (!filteredRecords.length) {
+        stEmpty.classList.remove('hidden');
+      } else {
+        stEmpty.classList.add('hidden');
+        const counts = [
+          filteredRecords.filter(r => r.stage === 'Both').length,
+          filteredRecords.filter(r => r.stage === 'Handover Only').length,
+          filteredRecords.filter(r => r.stage === 'Agreement Only').length,
+          filteredRecords.filter(r => r.stage === 'Pending Both').length
+        ];
+        charts.stage = new Chart(document.getElementById('stageDoughnutChart'), {
+          type: 'doughnut',
+          data: {
+            labels: ['Both', 'Handover Only', 'Agreement Only', 'Pending Both'],
+            datasets: [{ data: counts, backgroundColor: ['#059669', '#D97706', '#7C3AED', '#DC2626'], borderWidth: 0 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } }
+          }
+        });
+      }
+
+      // 3. Monthly Trend Bar Chart
+      const df = document.getElementById('dateFieldSelect').value;
+      const dfLabel = { handoverDate: 'Handover Date', agreementDate: 'Agreement Date', creationDate: 'Creation Date', updatedDate: 'Updated Date' }[df];
+      document.getElementById('monthlyTrendTitle').textContent = `Monthly Trend — ${dfLabel}`;
+      const mEmpty = document.getElementById('monthlyTrendEmpty');
+      if (charts.monthly) { charts.monthly.destroy(); charts.monthly = null; }
+      const mMap = {};
+      filteredRecords.forEach(r => {
+        const d = r[df];
+        if (!d) return;
+        const ym = d.slice(0, 7);
+        mMap[ym] = (mMap[ym] || 0) + (r.unit !== null ? r.unit : 0);
+      });
+      const mKeys = Object.keys(mMap).sort();
+      if (!mKeys.length) {
+        mEmpty.classList.remove('hidden');
+      } else {
+        mEmpty.classList.add('hidden');
+        charts.monthly = new Chart(document.getElementById('monthlyTrendChart'), {
+          type: 'bar',
+          data: {
+            labels: mKeys,
+            datasets: [{ label: `Units (${dfLabel})`, data: mKeys.map(k => mMap[k]), backgroundColor: '#0B5CAD', borderRadius: 4 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+              y: { beginAtZero: true, ticks: { precision: 0, font: { size: 10 } }, grid: { color: '#F1F5F9' } }
+            }
+          }
+        });
+      }
+    }
+
+    function sortCsm(key) {
+      if (csmSort.key === key) csmSort.dir = csmSort.dir === 'asc' ? 'desc' : 'asc';
+      else { csmSort.key = key; csmSort.dir = key === 'name' ? 'asc' : 'desc'; }
+      renderCsmTables();
+    }
+
+    function renderCsmTables() {
+      const stats = computeCsmStats().sort((a, b) => {
+        const va = csmSort.key === 'name' || csmSort.key === 'empId' ? String(a[csmSort.key]).toLowerCase() : a[csmSort.key];
+        const vb = csmSort.key === 'name' || csmSort.key === 'empId' ? String(b[csmSort.key]).toLowerCase() : b[csmSort.key];
+        return va < vb ? (csmSort.dir === 'asc' ? -1 : 1) : va > vb ? (csmSort.dir === 'asc' ? 1 : -1) : 0;
+      });
+
+      document.getElementById('quickCsmBody').innerHTML = stats.length ? stats.map(s => `
+        <tr onclick="filterToCsmAndJump('${escapeHtml(s.name).replace(/'/g, "\\'")}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+          <td class="px-4 py-2 font-semibold text-slate-900">${escapeHtml(s.name)}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.records}</td>
+          <td class="px-3 py-2 text-right font-bold tabular-nums">${s.units}</td>
+          <td class="px-4 py-2">
+            <div class="flex items-center gap-2">
+              <div class="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-[#0B5CAD] rounded-full" style="width:${s.sharePct.toFixed(1)}%"></div></div>
+              <span class="w-10 text-right tabular-nums text-slate-600">${s.sharePct.toFixed(1)}%</span>
+            </div>
+          </td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.inHandover}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-emerald-700">${s.withAgreement}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-amber-700 font-semibold">${s.hoOnly}</td>
+        </tr>`).join('') : `<tr><td colspan="7" class="text-center py-6 text-slate-400">No CSM records match current filters.</td></tr>`;
+
+      document.getElementById('csmPortfolioBody').innerHTML = stats.length ? stats.map(s => `
+        <tr onclick="filterToCsmAndJump('${escapeHtml(s.name).replace(/'/g, "\\'")}')" class="hover:bg-blue-50/50 cursor-pointer transition">
+          <td class="px-4 py-2 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(s.name)}</td>
+          <td class="px-3 py-2 text-slate-500 whitespace-nowrap">${escapeHtml(s.empId)}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.records}</td>
+          <td class="px-3 py-2 text-right font-bold tabular-nums">${s.units}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.sharePct.toFixed(1)}%</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.inHandover}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.withAgreement}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-emerald-700 font-medium">${s.both}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-amber-700 font-semibold">${s.hoOnly}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-violet-700">${s.agOnly}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.pendingBoth}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.agPct}%</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.freeCnt}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${s.paidCnt}</td>
+          <td class="px-3 py-2 text-right tabular-nums ${s.blankUnit ? 'text-rose-600 font-bold' : 'text-slate-400'}">${s.blankUnit}</td>
+        </tr>`).join('') : `<tr><td colspan="15" class="text-center py-6 text-slate-400">No CSM data.</td></tr>`;
+
+      const tot = stats.reduce((a, s) => {
+        Object.keys(a).forEach(k => { if (typeof s[k] === 'number') a[k] += s[k]; });
+        return a;
+      }, { records: 0, units: 0, inHandover: 0, withAgreement: 0, both: 0, hoOnly: 0, agOnly: 0, pendingBoth: 0, freeCnt: 0, paidCnt: 0, blankUnit: 0 });
+      document.getElementById('csmPortfolioFoot').innerHTML = `
+        <tr>
+          <td class="px-4 py-2.5" colspan="2">Total (${stats.length} CSMs)</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.records}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.units}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${stats.length ? '100.0%' : '0%'}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.inHandover}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.withAgreement}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums text-emerald-700">${tot.both}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums text-amber-700">${tot.hoOnly}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums text-violet-700">${tot.agOnly}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.pendingBoth}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.records ? Math.round((tot.withAgreement / tot.records) * 100) : 0}%</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.freeCnt}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums">${tot.paidCnt}</td>
+          <td class="px-3 py-2.5 text-right tabular-nums text-rose-600">${tot.blankUnit}</td>
+        </tr>`;
+
+      // Service In-Charge table
+      const icMap = {};
+      filteredRecords.forEach(r => {
+        const k = r.inChargeDisplay || 'Unassigned';
+        if (!icMap[k]) icMap[k] = { name: k, empId: r.inChargeEmpId || '—', records: 0, units: 0, inHandover: 0, withAgreement: 0, hoOnly: 0, blankUnit: 0 };
+        const m = icMap[k];
+        m.records++;
+        m.units += (r.unit !== null ? r.unit : 0);
+        if (r.handoverDate) m.inHandover++;
+        if (r.agreementDate) m.withAgreement++;
+        if (r.stage === 'Handover Only') m.hoOnly += (r.unit !== null ? r.unit : 0);
+        if (r.unit === null || r.unit <= 0) m.blankUnit++;
+      });
+      const icList = Object.values(icMap).sort((a, b) => b.units - a.units);
+      document.getElementById('inChargeBody').innerHTML = icList.length ? icList.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-4 py-2 font-semibold text-slate-900">${escapeHtml(m.name)}</td>
+          <td class="px-3 py-2 text-slate-500">${escapeHtml(m.empId)}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${m.records}</td>
+          <td class="px-3 py-2 text-right font-bold tabular-nums">${m.units}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${m.inHandover}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${m.withAgreement}</td>
+          <td class="px-3 py-2 text-right tabular-nums text-amber-700 font-semibold">${m.hoOnly}</td>
+          <td class="px-3 py-2 text-right tabular-nums ${m.blankUnit ? 'text-rose-600 font-bold' : 'text-slate-400'}">${m.blankUnit}</td>
+        </tr>`).join('') : `<tr><td colspan="8" class="text-center py-6 text-slate-400">No data.</td></tr>`;
+    }
+
+    function stageBadge(stage) {
+      if (stage === 'Both') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Both</span>`;
+      if (stage === 'Handover Only') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Handover Only</span>`;
+      if (stage === 'Agreement Only') return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-50 text-violet-700 border border-violet-200">Agreement Only</span>`;
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Pending Both</span>`;
+    }
+
+    function sortPipeline(key) {
+      if (pipeSort.key === key) pipeSort.dir = pipeSort.dir === 'asc' ? 'desc' : 'asc';
+      else { pipeSort.key = key; pipeSort.dir = 'asc'; }
+      renderPipelineTab();
+    }
+    function changePageSize(val) { pageSize = val; currentPage = 1; renderPipelineTab(); }
+    function gotoPage(p) { currentPage = p; renderPipelineTab(); }
+
+    function renderPipelineTab() {
+      const totalRec = filteredRecords.length || 1;
+      const buckets = {
+        both: filteredRecords.filter(r => r.stage === 'Both'),
+        ho: filteredRecords.filter(r => r.stage === 'Handover Only'),
+        ag: filteredRecords.filter(r => r.stage === 'Agreement Only'),
+        pb: filteredRecords.filter(r => r.stage === 'Pending Both')
+      };
+      const setB = (uId, sId, arr) => {
+        document.getElementById(uId).textContent = sumUnits(arr);
+        document.getElementById(sId).textContent = `${arr.length} records · ${filteredRecords.length ? Math.round((arr.length / totalRec) * 100) : 0}% share`;
+      };
+      setB('pipeBothUnits', 'pipeBothSub', buckets.both);
+      setB('pipeHoUnits', 'pipeHoSub', buckets.ho);
+      setB('pipeAgUnits', 'pipeAgSub', buckets.ag);
+      setB('pipePbUnits', 'pipePbSub', buckets.pb);
+
+      // Free Service Expiry Outlook
+      let ended = 0, d90 = 0, d365 = 0, over = 0;
+      filteredRecords.forEach(r => {
+        if (!r.estFreeEndDate) return;
+        const left = daysBetweenIso(TODAY_ISO, r.estFreeEndDate);
+        if (left === null) return;
+        if (left < 0) ended++;
+        else if (left <= 90) d90++;
+        else if (left <= 365) d365++;
+        else over++;
+      });
+      document.getElementById('expEnded').textContent = ended;
+      document.getElementById('exp90').textContent = d90;
+      document.getElementById('exp365').textContent = d365;
+      document.getElementById('expOver').textContent = over;
+
+      // Filter table by quick toggle chip
+      let tableRows = filteredRecords;
+      if (pipelineMode === 'GAP') tableRows = filteredRecords.filter(r => r.stage === 'Handover Only');
+      else if (pipelineMode === 'AWAITING') tableRows = filteredRecords.filter(r => r.stage === 'Agreement Only');
+      else if (pipelineMode === 'PENDING') tableRows = filteredRecords.filter(r => r.stage === 'Pending Both');
+
+      const sorted = [...tableRows].sort((a, b) => {
+        const k = pipeSort.key;
+        const isNum = k === 'sl' || k === 'unit' || k === 'freeMonths' || k === 'daysSinceHandover';
+        const va = isNum ? (a[k] ?? -999999) : String(a[k] || '').toLowerCase();
+        const vb = isNum ? (b[k] ?? -999999) : String(b[k] || '').toLowerCase();
+        return va < vb ? (pipeSort.dir === 'asc' ? -1 : 1) : va > vb ? (pipeSort.dir === 'asc' ? 1 : -1) : 0;
+      });
+
+      const total = sorted.length;
+      const limit = pageSize === 'ALL' ? (total || 1) : Number(pageSize);
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const start = (currentPage - 1) * limit;
+      const end = pageSize === 'ALL' ? total : Math.min(start + limit, total);
+      const pageRows = sorted.slice(start, end);
+
+      document.getElementById('pipelineTableBody').innerHTML = pageRows.length ? pageRows.map(r => `
+        <tr onclick="openDrawer('${r._uid}')" class="hover:bg-blue-50/40 cursor-pointer transition">
+          <td class="px-3 py-2 text-slate-500 tabular-nums">${r.sl}</td>
+          <td class="px-3 py-2 font-mono text-slate-700 whitespace-nowrap">${escapeHtml(r.serviceId || '—')}</td>
+          <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(r.partyName)}</td>
+          <td class="px-3 py-2 text-slate-600 whitespace-nowrap">${escapeHtml(r.othersCode || '—')}</td>
+          <td class="px-3 py-2 font-mono whitespace-nowrap ${r.mobileInvalid ? 'text-rose-600 font-semibold' : 'text-slate-700'}">${escapeHtml(r.mobile || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.csmDisplay || '—')}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${fmtDate(r.handoverDate)}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${r.freeMonths !== null ? r.freeMonths : '—'}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${fmtDate(r.estFreeEndDate)}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${fmtDate(r.agreementDate)}</td>
+          <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">${escapeHtml(r.serviceStatus || '—')}</span></td>
+          <td class="px-3 py-2 text-right tabular-nums font-semibold">${r.unit === null ? '<span class="text-rose-600">Blank</span>' : r.unit}</td>
+          <td class="px-3 py-2 text-right tabular-nums whitespace-nowrap">${r.daysSinceHandover !== null ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">${r.daysSinceHandover}d</span>` : '—'}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${stageBadge(r.stage)}</td>
+          <td class="px-3 py-2 text-slate-500 max-w-[180px] truncate" title="${escapeHtml(r.remarks)}">${escapeHtml(r.remarks || '—')}</td>
+        </tr>`).join('') : `<tr><td colspan="15" class="text-center py-8 text-slate-400">No records match the current filter.</td></tr>`;
+
+      document.getElementById('pipelinePageInfo').textContent = total ? `Showing ${start + 1} to ${end} of ${total} entries` : 'Showing 0 entries';
+      const pg = document.getElementById('pipelinePagination');
+      if (totalPages <= 1 || pageSize === 'ALL') { pg.innerHTML = ''; return; }
+      let html = `<button onclick="gotoPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''} class="px-2 py-1 rounded border border-slate-200 bg-white disabled:opacity-40 cursor-pointer">Prev</button>`;
+      for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+          html += `<button onclick="gotoPage(${p})" class="px-2.5 py-1 rounded border font-semibold cursor-pointer ${p === currentPage ? 'bg-[#0B5CAD] text-white border-[#0B5CAD]' : 'bg-white border-slate-200 hover:bg-slate-100'}">${p}</button>`;
+        }
+      }
+      html += `<button onclick="gotoPage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''} class="px-2 py-1 rounded border border-slate-200 bg-white disabled:opacity-40 cursor-pointer">Next</button>`;
+      pg.innerHTML = html;
+    }
+
+    // Cleaning Log & Data Quality Modal Renderer
+    function setIssueChip(chip) { activeIssueChip = chip; renderQualityModalContent(); }
+    function renderQualityModalContent() {
+      const flaggedAll = allRecords.filter(r => r.flags.length > 0);
+      const cards = [
+        ['Total Raw Rows', cleaningLog.totalRawRows],
+        ['Top Chrome Removed', cleaningLog.topChromeRemoved],
+        ['Footer Rows Removed', cleaningLog.footerRowsRemoved],
+        ['Blank Rows Skipped', cleaningLog.blankRowsSkipped],
+        ['Money Cols Dropped', cleaningLog.droppedFinancialCols.length],
+        ['Phones Auto-Fixed', cleaningLog.phonesAutoFixed],
+        ['CSM Names Standardized', cleaningLog.csmNormalized],
+        ['Duplicates Detected', cleaningLog.duplicatesDetected]
+      ];
+      document.getElementById('cleaningSummaryGrid').innerHTML = cards.map(([label, val]) => `
+        <div class="rounded-lg bg-slate-50 border border-slate-200 p-3">
+          <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">${label}</p>
+          <p class="text-xl font-bold text-slate-900 tabular-nums mt-0.5">${val}</p>
+        </div>`).join('');
+
+      document.getElementById('droppedMoneyColsBox').innerHTML = cleaningLog.droppedFinancialCols.length
+        ? `<span class="font-semibold text-slate-700">Dropped financial column headers (values never stored):</span> <span class="text-slate-600">${cleaningLog.droppedFinancialCols.map(c => `<code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-700 mr-1">${escapeHtml(c)}</code>`).join('')}</span>`
+        : `<span class="text-slate-500">No financial columns were detected in the imported header.</span>`;
+
+      const chips = ['All', 'Blank/Zero Unit', 'Short/Invalid Mobile', 'Possible Duplicate', 'Early Creation Date', 'Missing Handover Date', 'Missing CSM'];
+      document.getElementById('issueChips').innerHTML = chips.map(c => {
+        const val = c === 'All' ? 'ALL' : c;
+        const cnt = val === 'ALL' ? flaggedAll.length : allRecords.filter(r => r.flags.includes(val)).length;
+        const act = activeIssueChip === val;
+        return `<button onclick="setIssueChip('${val}')" class="px-2.5 py-1 rounded-full border text-[11px] font-medium cursor-pointer transition ${act ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${c} (${cnt})</button>`;
+      }).join('');
+
+      const rows = activeIssueChip === 'ALL' ? flaggedAll : allRecords.filter(r => r.flags.includes(activeIssueChip));
+      document.getElementById('qualityTableBody').innerHTML = rows.length ? rows.map(r => `
+        <tr onclick="closeQualityModal(); openDrawer('${r._uid}');" class="hover:bg-slate-50 cursor-pointer">
+          <td class="px-3 py-2 font-mono">${escapeHtml(r.serviceId || '—')}</td>
+          <td class="px-3 py-2 font-medium text-slate-900">${escapeHtml(r.partyName)}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.csmDisplay || '—')}</td>
+          <td class="px-3 py-2 font-mono whitespace-nowrap ${r.mobileInvalid ? 'text-rose-600 font-semibold' : ''}">${escapeHtml(r.mobile || '—')}</td>
+          <td class="px-3 py-2 text-right tabular-nums">${r.unit === null ? '<span class="text-rose-600 font-bold">Blank</span>' : r.unit}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${fmtDate(r.handoverDate)}</td>
+          <td class="px-3 py-2 whitespace-nowrap">${fmtDate(r.creationDate)}</td>
+          <td class="px-3 py-2">${r.flags.map(f => `<span class="inline-block mr-1 mb-0.5 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-semibold">${escapeHtml(f)}</span>`).join('')}</td>
+        </tr>`).join('') : `<tr><td colspan="8" class="text-center py-6 text-slate-400">No flagged records for this category.</td></tr>`;
+    }
+
+    // Record Detail Drawer (ZERO money fields)
+    function openDrawer(uid) {
+      const r = allRecords.find(x => x._uid === uid);
+      if (!r) return;
+      document.getElementById('drawerTitle').textContent = r.partyName || 'Record Details';
+      const fields = [
+        ['SL', r.sl],
+        ['Service ID', r.serviceId || '—'],
+        ['Party Name', r.partyName || '—'],
+        ['Others Code', r.othersCode || '—'],
+        ['Mobile', r.mobile || '—'],
+        ['CSM', r.csmDisplay || '—'],
+        ['Service In-Charge', r.inChargeDisplay || '—'],
+        ['Service Status', r.serviceStatus || '—'],
+        ['Unit', r.unit === null ? 'Blank (Not Recorded)' : r.unit],
+        ['Pipeline Stage', r.stage],
+        ['Handover Date', fmtDate(r.handoverDate)],
+        ['Days Since Handover', r.daysSinceHandover !== null ? `${r.daysSinceHandover} days` : '—'],
+        ['Free Service (Month)', r.freeMonths !== null ? `${r.freeMonths} months` : '—'],
+        ['Est. Free End Date', fmtDate(r.estFreeEndDate)],
+        ['Service Agreement Date', fmtDate(r.agreementDate)],
+        ['General Remarks', r.remarks || '—'],
+        ['Entered By', r.enteredBy || '—'],
+        ['Creation Date', fmtDate(r.creationDate)],
+        ['Last Updated By', r.lastUpdatedBy || '—'],
+        ['Updated Date', fmtDate(r.updatedDate)]
+      ];
+      document.getElementById('drawerBody').innerHTML = `
+        ${r.flags.length ? `<div class="p-3 rounded-lg bg-rose-50 border border-rose-200"><p class="text-[10px] font-bold uppercase text-rose-700 mb-1">Data Quality Flags</p><div class="flex flex-wrap gap-1">${r.flags.map(f => `<span class="px-2 py-0.5 rounded-full bg-white border border-rose-200 text-rose-700 text-[10px] font-semibold">${escapeHtml(f)}</span>`).join('')}</div></div>` : ''}
+        <div class="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+          ${fields.map(([k, v]) => `
+            <div class="flex justify-between gap-4 px-3 py-2 bg-white">
+              <span class="text-slate-500 font-medium">${escapeHtml(k)}</span>
+              <span class="text-slate-900 font-semibold text-right break-words max-w-[60%]">${escapeHtml(v)}</span>
+            </div>`).join('')}
+        </div>`;
+      document.getElementById('detailDrawer').classList.remove('hidden');
+    }
+    function closeDrawer() { document.getElementById('detailDrawer').classList.add('hidden'); }
+
+    // =========================================================================
+    // EXPORTS (3-sheet .xlsx + CSV, ZERO money columns, Mobile as text)
+    // =========================================================================
+    function getCleanExportRows() {
+      return filteredRecords.map(r => ({
+        'SL': r.sl,
+        'Service ID': r.serviceId,
+        'Party Name': r.partyName,
+        'Others Code': r.othersCode,
+        'Mobile': r.mobile,
+        'CSM': r.csmDisplay,
+        'Service In-Charge': r.inChargeDisplay,
+        'Handover Date': r.handoverDate,
+        'Free Service (Month)': r.freeMonths ?? '',
+        'Est. Free End Date': r.estFreeEndDate,
+        'Service Agreement Date': r.agreementDate,
+        'Service Status': r.serviceStatus,
+        'Unit': r.unit ?? '',
+        'Pipeline Stage': r.stage,
+        'General Remarks': r.remarks,
+        'Entered By': r.enteredBy,
+        'Creation Date': r.creationDate,
+        'Last Updated By': r.lastUpdatedBy,
+        'Updated Date': r.updatedDate,
+        'Flags': r.flags.join('; ')
+      }));
+    }
+
+    function exportCleanXlsx() {
+      if (!filteredRecords.length) { toast('No records to export.'); return; }
+      const wb = XLSX.utils.book_new();
+      const ws1 = XLSX.utils.json_to_sheet(getCleanExportRows());
+      const range = XLSX.utils.decode_range(ws1['!ref']);
+      for (let R = range.s.r + 1; R <= range.e.r; R++) {
+        const cellRef = XLSX.utils.encode_cell({ r: R, c: 4 }); // Mobile col E
+        if (ws1[cellRef]) { ws1[cellRef].t = 's'; ws1[cellRef].z = '@'; }
+      }
+      XLSX.utils.book_append_sheet(wb, ws1, 'Clean Service Data');
+
+      const csmRows = computeCsmStats().map(s => ({
+        'CSM': s.name, 'Emp ID': s.empId, 'Records': s.records, 'Reported Units': s.units,
+        'Share %': Number(s.sharePct.toFixed(1)), 'In Handover': s.inHandover, 'Agreement': s.withAgreement,
+        'Both': s.both, 'Handover Only': s.hoOnly, 'Agreement Only': s.agOnly,
+        'Pending Both': s.pendingBoth, 'Agreement %': s.agPct, 'FREE': s.freeCnt, 'PAID': s.paidCnt, 'Blank Unit': s.blankUnit
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(csmRows), 'CSM Summary');
+
+      const dqRows = allRecords.filter(r => r.flags.length > 0).map(r => ({
+        'Service ID': r.serviceId, 'Party Name': r.partyName, 'CSM': r.csmDisplay,
+        'Mobile': r.mobile, 'Unit': r.unit ?? '', 'Handover Date': r.handoverDate,
+        'Creation Date': r.creationDate, 'Flags': r.flags.join('; ')
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dqRows.length ? dqRows : [{ 'Note': 'No data quality issues detected.' }]), 'Data Quality Issues');
+
+      XLSX.writeFile(wb, `Walton_Lift_Clean_Report_${TODAY_ISO}.xlsx`);
+      toast('Exported clean 3-sheet Excel workbook.');
+    }
+
+    function exportCleanCsv() {
+      if (!filteredRecords.length) { toast('No records to export.'); return; }
+      const rows = getCleanExportRows();
+      const headers = Object.keys(rows[0]);
+      const lines = [headers.join(',')];
+      rows.forEach(obj => {
+        lines.push(headers.map(h => `"${String(obj[h] ?? '').replace(/"/g, '""')}"`).join(','));
+      });
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Walton_Lift_Clean_Report_${TODAY_ISO}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Exported clean CSV.');
+    }
+  </script>
+</body>
+</html>
