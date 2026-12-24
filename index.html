@@ -11,7 +11,6 @@
       --border-glass: rgba(148, 163, 184, 0.16);
       --accent-blue: #38bdf8;
       --accent-red: #ef4444;
-      --accent-indigo: #6366f1;
       --text-main: #f8fafc;
       --text-muted: #94a3b8;
     }
@@ -31,266 +30,128 @@
       padding-bottom: 70px;
     }
 
-    /* Glass Header */
     header {
-      position: sticky;
-      top: 0;
-      z-index: 100;
+      position: sticky; top: 0; z-index: 100;
       background: rgba(6, 11, 22, 0.82);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border-glass);
-      padding: 14px 28px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
+      padding: 14px 28px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 16px;
       box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
     }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+    .brand { display: flex; align-items: center; gap: 14px; }
     .brand-logo {
-      height: 44px;
-      width: auto;
-      background: rgba(255, 255, 255, 0.96);
-      padding: 5px 10px;
-      border-radius: 10px;
-      box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+      height: 44px; width: auto; background: rgba(255, 255, 255, 0.96);
+      padding: 5px 10px; border-radius: 10px; box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
     }
     .brand-text h1 {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
+      font-size: 20px; font-weight: 800; letter-spacing: 0.3px;
       background: linear-gradient(90deg, #ffffff, #38bdf8);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-    .brand-text p {
-      font-size: 11px;
-      color: var(--text-muted);
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      margin-top: 2px;
-    }
+    .brand-text p { font-size: 11px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; margin-top: 2px; }
 
     .header-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .search-box input {
-      width: 240px;
-      padding: 9px 15px;
-      border-radius: 10px;
+      width: 240px; padding: 9px 15px; border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.25);
-      background: rgba(15, 23, 42, 0.85);
-      color: #fff;
-      outline: none;
-      font-size: 13px;
-      transition: all 0.2s;
+      background: rgba(15, 23, 42, 0.85); color: #fff; outline: none; font-size: 13px;
     }
-    .search-box input::placeholder { color: #64748b; }
-    .search-box input:focus {
-      border-color: var(--accent-blue);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
-    }
+    .search-box input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
 
-    .btn {
-      padding: 9px 15px;
-      border-radius: 10px;
-      border: none;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 600;
-      transition: all 0.2s;
-    }
-    .btn-primary {
-      background: linear-gradient(135deg, #0ea5e9, #2563eb);
-      color: #fff;
-      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
-    }
+    .btn { padding: 9px 15px; border-radius: 10px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: all 0.2s; }
+    .btn-primary { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; }
     .btn-primary:hover { transform: translateY(-1px); filter: brightness(1.1); }
-    .btn-outline {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(148, 163, 184, 0.3);
-      color: #e2e8f0;
-    }
+    .btn-outline { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(148, 163, 184, 0.3); color: #e2e8f0; }
     .btn-outline:hover { background: rgba(255, 255, 255, 0.12); border-color: var(--accent-blue); }
     .btn-danger { background: #ef4444; color: #fff; }
     .btn-edit { background: #f59e0b; color: #0f172a; }
     .btn-sm { padding: 5px 10px; font-size: 11px; border-radius: 7px; }
 
-    /* Filter Bar */
     .filter-bar {
-      max-width: 1320px;
-      margin: 22px auto 0;
-      padding: 0 24px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-      justify-content: space-between;
+      max-width: 1320px; margin: 22px auto 0; padding: 0 24px;
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
     }
     .filter-btns { display: flex; flex-wrap: wrap; gap: 8px; }
     .filter-btn {
-      padding: 7px 16px;
-      border: 1px solid var(--border-glass);
-      background: rgba(15, 23, 42, 0.65);
-      color: #cbd5e1;
-      border-radius: 999px;
-      cursor: pointer;
-      font-size: 12.5px;
-      font-weight: 600;
-      transition: all 0.2s;
-      backdrop-filter: blur(8px);
+      padding: 7px 16px; border: 1px solid var(--border-glass);
+      background: rgba(15, 23, 42, 0.65); color: #cbd5e1;
+      border-radius: 999px; cursor: pointer; font-size: 12.5px; font-weight: 600;
     }
-    .filter-btn:hover { border-color: var(--accent-blue); color: #fff; }
     .filter-btn.active {
-      background: linear-gradient(135deg, #38bdf8, #3b82f6);
-      color: #060b16;
-      border-color: transparent;
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+      background: linear-gradient(135deg, #38bdf8, #3b82f6); color: #060b16;
+      border-color: transparent; box-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
     }
 
-    /* Main Grid */
     main { max-width: 1320px; margin: 22px auto; padding: 0 24px; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
-      gap: 20px;
-    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 20px; }
 
-    /* Glass Card */
     .card {
-      background: var(--bg-panel);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border-glass);
-      border-radius: 16px;
-      padding: 22px 14px 16px;
-      text-align: center;
-      color: inherit;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      position: relative;
-      overflow: hidden;
+      background: var(--bg-panel); backdrop-filter: blur(12px);
+      border: 1px solid var(--border-glass); border-radius: 16px;
+      padding: 22px 14px 16px; text-align: center;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      position: relative; overflow: hidden; cursor: pointer;
       transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
     }
-    .card::before {
-      content: "";
-      position: absolute;
-      top: 0; left: 0; right: 0;
-      height: 3px;
-      background: linear-gradient(90deg, transparent, var(--accent-blue), transparent);
-      opacity: 0;
-      transition: opacity 0.25s;
-    }
     .card:hover {
-      transform: translateY(-5px);
-      border-color: rgba(56, 189, 248, 0.55);
+      transform: translateY(-5px); border-color: rgba(56, 189, 248, 0.55);
       box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), 0 0 20px rgba(56, 189, 248, 0.14);
     }
-    .card:hover::before { opacity: 1; }
-
-    .card-link {
-      text-decoration: none;
-      color: inherit;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
+    .lock-pill {
+      position: absolute; top: 10px; right: 10px;
+      background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
     }
+    .link-pill {
+      position: absolute; top: 10px; left: 10px;
+      background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #7dd3fc; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    }
+
     .icon-box {
-      width: 72px;
-      height: 72px;
-      border-radius: 18px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 32px;
-      margin-bottom: 14px;
-      background: linear-gradient(145deg, rgba(56, 189, 248, 0.16), rgba(30, 41, 59, 0.8));
+      width: 72px; height: 72px; border-radius: 18px; overflow: hidden;
+      display: flex; align-items: center; justify-content: center; font-size: 32px;
+      margin-bottom: 14px; background: linear-gradient(145deg, rgba(56, 189, 248, 0.16), rgba(30, 41, 59, 0.8));
       border: 1px solid rgba(56, 189, 248, 0.25);
-      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
-      transition: transform 0.22s ease;
     }
-    .card:hover .icon-box { transform: scale(1.06); }
     .icon-box img { width: 100%; height: 100%; object-fit: cover; }
-
     .card-title { font-size: 14.5px; font-weight: 700; color: #f1f5f9; line-height: 1.35; margin-bottom: 5px; }
-    .card-cat { font-size: 11px; color: var(--accent-blue); font-weight: 600; letter-spacing: 0.4px; margin-bottom: 10px; }
-    .badge {
-      background: rgba(148, 163, 184, 0.15);
-      color: #cbd5e1;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 10px;
-      border-radius: 999px;
-    }
-
+    .card-cat { font-size: 11px; color: var(--accent-blue); font-weight: 600; margin-bottom: 10px; }
+    .badge { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
     .card-admin { display: none; gap: 6px; margin-top: 12px; width: 100%; justify-content: center; }
     body.admin-on .card-admin { display: flex; }
 
-    /* Bottom-Right Assistance Badge */
     .support-badge {
-      position: fixed;
-      bottom: 16px;
-      right: 20px;
-      z-index: 90;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #e2e8f0;
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-      display: flex;
-      align-items: center;
-      gap: 8px;
+      position: fixed; bottom: 16px; right: 20px; z-index: 90;
+      background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.35); color: #e2e8f0;
+      padding: 9px 16px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
     }
-    .support-badge span.num {
-      color: #38bdf8;
-      font-weight: 800;
-      letter-spacing: 0.5px;
-    }
+    .support-badge span.num { color: #38bdf8; font-weight: 800; }
 
-    /* Modals */
     .modal-bg {
       display: none; position: fixed; inset: 0; background: rgba(2, 6, 23, 0.78);
       backdrop-filter: blur(6px); align-items: center; justify-content: center; z-index: 1000; padding: 16px;
     }
     .modal-bg.open { display: flex; }
     .modal {
-      background: #0f172a;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      color: #f8fafc;
-      border-radius: 16px;
-      width: 100%;
-      max-width: 460px;
-      padding: 24px;
-      box-shadow: 0 24px 50px rgba(0,0,0,0.6);
-      max-height: 90vh;
-      overflow-y: auto;
+      background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.25); color: #f8fafc;
+      border-radius: 16px; width: 100%; max-width: 460px; padding: 24px;
+      box-shadow: 0 24px 50px rgba(0,0,0,0.6); max-height: 90vh; overflow-y: auto;
     }
     .modal h2 { font-size: 18px; margin-bottom: 14px; color: #38bdf8; }
     .form-group { margin-bottom: 14px; }
     .form-group label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 6px; color: #cbd5e1; }
-    .form-group input {
+    .form-group input, .form-group select {
       width: 100%; padding: 9px 12px; border: 1px solid #334155;
       background: #1e293b; color: #fff; border-radius: 9px; font-size: 13.5px; outline: none;
     }
-    .form-group input:focus { border-color: var(--accent-blue); }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
     .status-msg { font-size: 12px; margin-top: 10px; color: #38bdf8; font-weight: 600; }
-    .empty { text-align: center; color: var(--text-muted); padding: 50px 0; grid-column: 1 / -1; font-size: 15px; }
+    .err-msg { font-size: 12px; margin-top: 8px; color: #f87171; font-weight: 600; }
+    .empty { text-align: center; color: var(--text-muted); padding: 50px 0; grid-column: 1 / -1; }
   </style>
 </head>
 <body>
@@ -319,28 +180,41 @@
     <div class="grid" id="moduleGrid"></div>
   </main>
 
-  <!-- Fixed Bottom-Right Contact Badge -->
   <div class="support-badge">
     📞 For any assistance contact: <span class="num">67001</span>
+  </div>
+
+  <!-- Password Prompt Modal -->
+  <div class="modal-bg" id="pwModal">
+    <div class="modal" style="max-width:360px;">
+      <h2>🔒 Protected Module</h2>
+      <p id="pwModName" style="font-size:13px; color:#cbd5e1; margin-bottom:14px;"></p>
+      <div class="form-group">
+        <label>Enter Password</label>
+        <input type="password" id="pwInput" placeholder="Password..." onkeydown="if(event.key==='Enter') verifyPassword()" />
+      </div>
+      <div class="err-msg" id="pwError"></div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModals()">Cancel</button>
+        <button class="btn btn-primary" onclick="verifyPassword()">Unlock &amp; Open</button>
+      </div>
+    </div>
   </div>
 
   <!-- Admin / GitHub Config Modal -->
   <div class="modal-bg" id="settingsModal">
     <div class="modal">
       <h2>⚙️ GitHub Admin Setup</h2>
-      <p style="font-size:12px; color:#94a3b8; margin-bottom:14px;">
-        টোকেনটি শুধু তোমার এই ব্রাউজারেই সেভ থাকবে (LocalStorage), অন্য কেউ দেখতে পারবে না।
-      </p>
       <div class="form-group">
         <label>GitHub Username</label>
         <input type="text" id="ghOwner" placeholder="e.g. outisII" />
       </div>
       <div class="form-group">
         <label>Repository Name</label>
-        <input type="text" id="ghRepo" placeholder="e.g. my-portal" />
+        <input type="text" id="ghRepo" placeholder="e.g. r-i_modules" />
       </div>
       <div class="form-group">
-        <label>Branch (default: main)</label>
+        <label>Branch</label>
         <input type="text" id="ghBranch" value="main" />
       </div>
       <div class="form-group">
@@ -362,23 +236,38 @@
       <input type="hidden" id="editIndex" value="-1" />
       <div class="form-group">
         <label>Module Name *</label>
-        <input type="text" id="modTitle" placeholder="e.g. COP Display Studio" />
+        <input type="text" id="modTitle" placeholder="e.g. ASSAPP / COP Studio" />
       </div>
       <div class="form-group">
         <label>Category *</label>
-        <input type="text" id="modCat" placeholder="e.g. Display Apps" />
+        <input type="text" id="modCat" placeholder="e.g. Display Apps / Web Apps" />
       </div>
       <div class="form-group">
-        <label>Icon Emoji (ছবি না দিলে এটা দেখাবে)</label>
+        <label>Module Type *</label>
+        <select id="modType" onchange="toggleTypeFields()">
+          <option value="file">HTML File Upload</option>
+          <option value="link">External Link (Apps Script / Web App)</option>
+        </select>
+      </div>
+      <div class="form-group" id="htmlUploadGroup">
+        <label>HTML Module File</label>
+        <input type="file" id="modHtmlFile" accept=".html,.htm" />
+      </div>
+      <div class="form-group" id="linkInputGroup" style="display:none;">
+        <label>Module URL (https://...)</label>
+        <input type="url" id="modUrl" placeholder="https://script.google.com/macros/s/..." />
+      </div>
+      <div class="form-group">
+        <label>Access Password (ফাঁকা রাখলে সবাই ঢুকতে পারবে)</label>
+        <input type="text" id="modPass" placeholder="Optional password for this module" />
+      </div>
+      <div class="form-group">
+        <label>Icon Emoji</label>
         <input type="text" id="modEmoji" value="🛠️" />
       </div>
       <div class="form-group">
-        <label>Icon Image Upload (PNG/JPG - Optional)</label>
+        <label>Icon Image Upload (Optional)</label>
         <input type="file" id="modIconFile" accept="image/*" />
-      </div>
-      <div class="form-group">
-        <label>HTML Module File (নতুন ফাইল বা আপডেট করতে)</label>
-        <input type="file" id="modHtmlFile" accept=".html,.htm" />
       </div>
       <div class="status-msg" id="uploadStatus"></div>
       <div class="modal-actions">
@@ -390,21 +279,30 @@
 
   <script>
     let MODULES = [
-      {
-        title: "COP Display Studio",
-        category: "Display Apps",
-        icon: "🖥️",
-        iconImg: "",
-        file: "COP Display Studio-WLift.html"
-      }
+      { title: "COP Display Studio", category: "Display Apps", type: "file", icon: "🖥️", iconImg: "", file: "COP Display Studio-WLift.html", passHash: "" }
     ];
 
     let activeCategory = "All";
+    let pendingModuleIdx = -1;
     let ghConfig = JSON.parse(localStorage.getItem("portal_gh_config") || "null");
 
     const filterBar = document.getElementById("filterBar");
     const grid = document.getElementById("moduleGrid");
     const searchInput = document.getElementById("searchInput");
+
+    // Simple SHA-256 hash so plain passwords aren't sitting directly in JSON
+    async function hashText(text) {
+      if (!text) return "";
+      const msgBuffer = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function toggleTypeFields() {
+      const t = document.getElementById("modType").value;
+      document.getElementById("htmlUploadGroup").style.display = t === "file" ? "block" : "none";
+      document.getElementById("linkInputGroup").style.display = t === "link" ? "block" : "none";
+    }
 
     function applyAdminState() {
       if (ghConfig && ghConfig.token && ghConfig.owner && ghConfig.repo) {
@@ -422,9 +320,7 @@
       try {
         const res = await fetch("modules.json?t=" + Date.now());
         if (res.ok) MODULES = await res.json();
-      } catch (e) {
-        console.log("Using default modules.");
-      }
+      } catch (e) {}
       renderFilters();
       renderGrid();
     }
@@ -455,22 +351,53 @@
         return;
       }
 
-      grid.innerHTML = filtered.map((m, i) => `
-        <div class="card">
-          <a class="card-link" href="${m.file}" target="_blank" rel="noopener">
-            <div class="icon-box">
-              ${m.iconImg ? `<img src="${m.iconImg}" alt="icon" />` : (m.icon || "🛠️")}
-            </div>
-            <div class="card-title">${m.title}</div>
-            <div class="card-cat">${m.category}</div>
-            <span class="badge">${i + 1}</span>
-          </a>
-          <div class="card-admin">
+      grid.innerHTML = filtered.map((m, i) => {
+        const isLink = m.type === "link";
+        const isLocked = Boolean(m.passHash);
+        return `
+        <div class="card" onclick="openModule(${m._idx})">
+          ${isLink ? `<span class="link-pill">🔗 LINK</span>` : ``}
+          ${isLocked ? `<span class="lock-pill">🔒 LOCKED</span>` : ``}
+          <div class="icon-box">
+            ${m.iconImg ? `<img src="${m.iconImg}" alt="icon" />` : (m.icon || "🛠️")}
+          </div>
+          <div class="card-title">${m.title}</div>
+          <div class="card-cat">${m.category}</div>
+          <span class="badge">${i + 1}</span>
+          <div class="card-admin" onclick="event.stopPropagation()">
             <button class="btn btn-edit btn-sm" onclick="editModule(${m._idx})">Edit</button>
             <button class="btn btn-danger btn-sm" onclick="deleteModule(${m._idx})">Delete</button>
           </div>
         </div>
-      `).join("");
+      `}).join("");
+    }
+
+    function openModule(idx) {
+      const m = MODULES[idx];
+      const targetUrl = m.type === "link" ? m.url : m.file;
+      if (m.passHash) {
+        pendingModuleIdx = idx;
+        document.getElementById("pwModName").textContent = `"${m.title}" খুলতে পাসওয়ার্ড দাও।`;
+        document.getElementById("pwInput").value = "";
+        document.getElementById("pwError").textContent = "";
+        document.getElementById("pwModal").classList.add("open");
+        setTimeout(() => document.getElementById("pwInput").focus(), 100);
+      } else {
+        window.open(targetUrl, "_blank", "noopener");
+      }
+    }
+
+    async function verifyPassword() {
+      const m = MODULES[pendingModuleIdx];
+      const entered = document.getElementById("pwInput").value;
+      const enteredHash = await hashText(entered);
+      if (enteredHash === m.passHash) {
+        const targetUrl = m.type === "link" ? m.url : m.file;
+        closeModals();
+        window.open(targetUrl, "_blank", "noopener");
+      } else {
+        document.getElementById("pwError").textContent = "❌ ভুল পাসওয়ার্ড! আবার চেষ্টা করো।";
+      }
     }
 
     function openSettingsModal() {
@@ -488,10 +415,14 @@
       document.getElementById("moduleModalTitle").textContent = "+ Add New Module";
       document.getElementById("modTitle").value = "";
       document.getElementById("modCat").value = "";
+      document.getElementById("modType").value = "file";
+      document.getElementById("modUrl").value = "";
+      document.getElementById("modPass").value = "";
       document.getElementById("modEmoji").value = "🛠️";
       document.getElementById("modIconFile").value = "";
       document.getElementById("modHtmlFile").value = "";
       document.getElementById("uploadStatus").textContent = "";
+      toggleTypeFields();
       document.getElementById("moduleModal").classList.add("open");
     }
 
@@ -501,10 +432,14 @@
       document.getElementById("moduleModalTitle").textContent = "Edit Module";
       document.getElementById("modTitle").value = m.title;
       document.getElementById("modCat").value = m.category;
+      document.getElementById("modType").value = m.type || "file";
+      document.getElementById("modUrl").value = m.url || "";
+      document.getElementById("modPass").value = "";
       document.getElementById("modEmoji").value = m.icon || "🛠️";
       document.getElementById("modIconFile").value = "";
       document.getElementById("modHtmlFile").value = "";
-      document.getElementById("uploadStatus").textContent = "";
+      document.getElementById("uploadStatus").textContent = m.passHash ? "নতুন পাসওয়ার্ড না দিলে আগেরটাই থাকবে।" : "";
+      toggleTypeFields();
       document.getElementById("moduleModal").classList.add("open");
     }
 
@@ -579,6 +514,9 @@
       const idx = parseInt(document.getElementById("editIndex").value);
       const title = document.getElementById("modTitle").value.trim();
       const category = document.getElementById("modCat").value.trim() || "General";
+      const type = document.getElementById("modType").value;
+      const urlVal = document.getElementById("modUrl").value.trim();
+      const rawPass = document.getElementById("modPass").value.trim();
       const icon = document.getElementById("modEmoji").value.trim() || "🛠️";
       const iconFile = document.getElementById("modIconFile").files[0];
       const htmlFile = document.getElementById("modHtmlFile").files[0];
@@ -586,14 +524,18 @@
       const btn = document.getElementById("saveModBtn");
 
       if (!title) return alert("Module Name দাও!");
-      if (idx === -1 && !htmlFile) return alert("নতুন মডিউলের জন্য HTML ফাইল সিলেক্ট করো!");
+      if (type === "file" && idx === -1 && !htmlFile) return alert("HTML ফাইল সিলেক্ট করো!");
+      if (type === "link" && !urlVal) return alert("সঠিক Link/URL দাও!");
 
       try {
         btn.disabled = true;
-        let fileName = idx >= 0 ? MODULES[idx].file : htmlFile.name;
+        let fileName = idx >= 0 ? (MODULES[idx].file || "") : "";
         let iconImgPath = idx >= 0 ? (MODULES[idx].iconImg || "") : "";
+        let passHash = idx >= 0 ? (MODULES[idx].passHash || "") : "";
 
-        if (htmlFile) {
+        if (rawPass) passHash = await hashText(rawPass);
+
+        if (type === "file" && htmlFile) {
           status.textContent = "Uploading HTML file...";
           fileName = htmlFile.name;
           await ghUploadFile(fileName, await toBase64(htmlFile), `Upload/Update module: ${fileName}`);
@@ -606,7 +548,13 @@
         }
 
         status.textContent = "Updating portal list...";
-        const newEntry = { title, category, icon, iconImg: iconImgPath, file: fileName };
+        const newEntry = {
+          title, category, type,
+          file: type === "file" ? fileName : "",
+          url: type === "link" ? urlVal : "",
+          icon, iconImg: iconImgPath, passHash
+        };
+
         if (idx >= 0) MODULES[idx] = newEntry;
         else MODULES.push(newEntry);
 
@@ -627,7 +575,7 @@
       if (!confirm(`"${m.title}" মডিউলটি ডিলিট করতে চাও?`)) return;
       document.getElementById("syncStatus").textContent = "Deleting...";
       try {
-        await ghDeleteFile(m.file, `Delete module file: ${m.file}`);
+        if (m.type !== "link" && m.file) await ghDeleteFile(m.file, `Delete module file: ${m.file}`);
         if (m.iconImg) await ghDeleteFile(m.iconImg, `Delete icon: ${m.iconImg}`);
         MODULES.splice(idx, 1);
         await ghUploadFile("modules.json", textToBase64(JSON.stringify(MODULES, null, 2)), `Delete from modules.json: ${m.title}`);
