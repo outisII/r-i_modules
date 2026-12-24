@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Walton Lift – Project Packing List Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{--bg:#f2f5fb;--card:#fff;--ink:#0f1b3d;--mut:#64708f;--line:#e2e8f4;--blue:#0b3197;--red:#e30613;--grn:#0f9d6b;--amb:#d98a00;--shadow:0 2px 14px rgba(11,49,151,.08);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1226;--card:#141d38;--ink:#e8edfb;--mut:#93a0c4;--line:#232f55;--blue:#6f93ff;--shadow:0 2px 14px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1226;--card:#141d38;--ink:#e8edfb;--mut:#93a0c4;--line:#232f55;--blue:#6f93ff;--shadow:0 2px 14px rgba(0,0,0,.4);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:18px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:linear-gradient(110deg,#0b3197,#1b4fd6 60%,#e30613 140%);color:#fff;border-radius:18px;padding:14px 20px;box-shadow:var(--shadow)}
+.logo{width:84px;background:#fff;border-radius:14px;padding:5px;flex:none}
+header h1{margin:0;font-size:clamp(18px,3vw,26px)}
+header p{margin:2px 0 0;opacity:.85;font-size:13px}
+.grow{flex:1;min-width:180px}
+.btn{background:#fff;color:#0b3197;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer;font-size:13px}
+#drop{margin:18px 0;border:2px dashed var(--blue);border-radius:18px;background:var(--card);text-align:center;padding:48px 20px;cursor:pointer}
+#drop.over{background:rgba(27,79,214,.08)}
+#drop b{font-size:18px}#drop span{display:block;color:var(--mut);margin-top:6px}
+.sm{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
+.sm:hover{border-color:var(--blue)}
+.sm.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+details summary::-webkit-details-marker{display:none}
+input[type=search],select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--mut);margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.kpi,.card{background:var(--card);border-radius:16px;padding:16px;box-shadow:var(--shadow)}
+.kpi{border-top:4px solid var(--blue)}
+.kpi .l{color:var(--mut);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+.kpi .v{font-size:28px;font-weight:800;margin-top:4px}
+.kpi .s{color:var(--mut);font-size:12px}
+.kpi.g{border-color:var(--grn)}.kpi.r{border-color:var(--red)}.kpi.a{border-color:var(--amb)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.spec{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 18px}
+.spec div small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.4px}
+.spec div b{font-weight:600;word-break:break-word}
+.tag{display:inline-block;background:rgba(27,79,214,.12);color:var(--blue);border-radius:20px;padding:2px 10px;font-size:12px;font-weight:600;margin-right:6px}
+.tag.r{background:rgba(227,6,19,.12);color:var(--red)}.tag.a{background:rgba(217,138,0,.15);color:var(--amb)}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;position:sticky;top:0;background:var(--card)}
+td.n,th.n{text-align:right;white-space:nowrap}
+tr.clk{cursor:pointer}tr.clk:hover td{background:rgba(27,79,214,.07)}
+.bar{display:grid;grid-template-columns:150px 1fr 36px;gap:8px;align-items:center;margin:6px 0;font-size:12px}
+.bar i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#0b3197,#4a7bff)}
+.bar span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:16px 0 4px}
+.warn{background:rgba(217,138,0,.12);border-left:4px solid var(--amb);padding:8px 12px;border-radius:8px;margin:8px 0;font-size:13px}
+.note{color:var(--mut);font-size:12px;margin-top:16px}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);width:min(880px,94vw);padding:18px;box-shadow:0 10px 50px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(5,10,30,.55)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img class="logo" alt="Walton Lift" src="data:image/png;base64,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">
+  <div class="grow"><h1>Project Packing List Dashboard</h1><p id="meta">Walton Lift · Lift Electrical Packing List · upload one, many or a ZIP of .xlsx files</p></div>
+  <button class="btn" id="pick">⬆ Upload files</button><button class="btn" id="reset" hidden>↺ Reset</button>
+  <input type="file" id="file" accept=".xlsx,.zip" multiple hidden>
+</header>
+<div id="drop"><b>Drop Excel files or a ZIP here, or click to browse</b><span>Single, multiple or zipped .xlsx packing lists – read in your browser, nothing is uploaded</span></div>
+<div id="msgs"></div>
+<main id="dash" hidden></main>
+<dialog id="dlg"></dialog>
+</div>
+
+<script>
+/*PARSER*/
+const A=x=>Array.from(x),S=v=>v==null?'':String(v).trim();
+async function readXlsx(buf){
+  const zip=await JSZip.loadAsync(buf),dp=new DOMParser();
+  const rd=async p=>{const f=zip.file(p);return f?dp.parseFromString(await f.async('string'),'application/xml'):null};
+  const ss=[],sx=await rd('xl/sharedStrings.xml');
+  if(sx)A(sx.getElementsByTagName('si')).forEach(si=>ss.push(A(si.getElementsByTagName('t')).map(t=>t.textContent).join('')));
+  const names={},wb=await rd('xl/workbook.xml'),rels=await rd('xl/_rels/workbook.xml.rels'),tg={};
+  if(rels)A(rels.getElementsByTagName('Relationship')).forEach(r=>tg[r.getAttribute('Id')]='xl/'+r.getAttribute('Target').replace(/^\/?(xl\/)?/,''));
+  if(wb)A(wb.getElementsByTagName('sheet')).forEach(s=>{names[tg[s.getAttribute('r:id')]]=s.getAttribute('name')});
+  const col=ref=>{let n=0;for(const ch of ref.replace(/\d/g,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
+  const out=[];
+  for(const fn of Object.keys(zip.files).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()){
+    const doc=await rd(fn),rows=[];
+    A(doc.getElementsByTagName('row')).forEach(r=>{
+      const v=[],ri=+r.getAttribute('r')-1;
+      A(r.getElementsByTagName('c')).forEach(c=>{
+        const t=c.getAttribute('t'),ve=c.getElementsByTagName('v')[0];
+        let val=null;
+        if(t==='inlineStr')val=A(c.getElementsByTagName('t')).map(x=>x.textContent).join('');
+        else if(ve){const s=ve.textContent;val=t==='s'?ss[+s]:(t==='str'||t==='e'||t==='b')?s:parseFloat(s)}
+        v[col(c.getAttribute('r'))]=val});
+      rows[ri]=v});
+    out.push({name:names[fn]||fn,rows});
+  }
+  return out;
+}
+const LAB=[['name',/^project name/],['date',/^production date/],['lift',/^lift id/],['model',/^controller model/],['floors',/^number of floor/],['serial',/^serial number/],['cap',/^capacity/],['loc',/^project location/],['speed',/^rated speed/],['elec',/electrical con/],['mech',/mechanical con/],['travel',/^travel height/]];
+const labKey=v=>{if(typeof v!=='string')return null;const s=v.trim().toLowerCase().replace(/\s*:\s*$/,'');const l=LAB.find(x=>x[1].test(s));return l?l[0]:null};
+const CATS=[['Main equipment & drive',/motor|control panel|controller|resistor/],['Documents',/manual/],['Operating & safety',/button|\bcop\b|\blop\b|display|led black|tft|intercom|inspection box|fireman|\bard\b|overload|mirror/],['Lighting & fans',/light|lamp|\bfan\b|spot/],['Consumables & tools',/\btie\b|tape|brush|brash|\bpen\b|paint|musking|masking|plug|sleeve|shrink|\btag\b/],['Fixings & fasteners',/screw|bolt|\bnut\b|washer|saddle|shaddle|clip|bracket|fixing|\bbar\b/],['Switches & sensors',/switch|sensor|level plate|magnet|socket/],['Lugs & connectors',/\blugs?\b|connector|\bcec\b|junction/],['Cables & conduits',/cable|wire|pipe/]];
+const catOf=(name,pkg)=>{const n=name.toLowerCase();if(/^box/i.test(pkg))return CATS[0][0];const c=CATS.find(c=>c[1].test(n));return c?c[0]:'Other'};
+function parsePacking(rows,file,sheet){
+  const hi=rows.findIndex(r=>r&&r.some(v=>/^item name$/i.test(S(v)))&&r.some(v=>/^sl$/i.test(S(v))));
+  if(hi<0)return null;
+  const H={};rows[hi].forEach((v,i)=>{const k=S(v).toLowerCase();if(k)H[k]=i});
+  const info={};
+  for(let r=0;r<hi;r++){const row=rows[r]||[];
+    for(let c=0;c<row.length;c++){const k=labKey(row[c]);if(!k)continue;
+      for(let d=c+1;d<row.length;d++){if(row[d]==null||S(row[d])==='')continue;if(!labKey(row[d]))info[k]=row[d];break}}}
+  const items=[];
+  for(let r=hi+1;r<rows.length;r++){const row=rows[r];if(!row)continue;
+    if(/concern person/i.test(S(row[0]))||/concern person/i.test(S(row[3])))break;
+    const name=S(row[H['item name']]);if(!name)continue;
+    const code=S(row[H['item code']]),pkg=S(row[H['package']]);
+    items.push({sl:S(row[H.sl]),pkg,code,name,uom:S(row[H.uom]).toUpperCase(),qty:parseFloat(row[H.qty])||0,
+      qc:S(row[H['qc check']]),rem:S(row[H['qc remark']]),cat:catOf(name,pkg),
+      kind:/^\d+$/.test(code)?'num':code?'type':'none'});
+  }
+  const cnt={};items.forEach(i=>{if(i.kind==='num')cnt[i.code]=(cnt[i.code]||0)+1});
+  items.forEach(i=>{i.rep=i.kind==='num'&&cnt[i.code]>1?cnt[i.code]:0});
+  let d=info.date;d=typeof d==='number'?new Date(Math.round((d-25569)*864e5)):d?new Date(d):null;
+  if(d&&isNaN(d))d=null;
+  const num=v=>{const m=S(v).match(/[\d.]+/);return m?parseFloat(m[0]):null};
+  return {file,sheet,name:S(info.name)||file,lift:S(info.lift),model:S(info.model),floors:num(info.floors),serial:S(info.serial),cap:num(info.cap),
+    loc:S(info.loc),speed:S(info.speed),elec:S(info.elec),mech:S(info.mech),travel:num(info.travel),date:d,items};
+}
+async function extract(buf,name,depth=0){
+  if(!/\.zip$/i.test(name))return[{name,buf}];
+  const z=await JSZip.loadAsync(buf),out=[];
+  for(const [p,e] of Object.entries(z.files)){
+    if(e.dir||/(^|\/)(~\$|__MACOSX|\.)/.test(p))continue;
+    if(/\.xlsx$/i.test(p)||(/\.zip$/i.test(p)&&depth<2))out.push(...await extract(await e.async('arraybuffer'),p,depth+1));
+  }
+  return out;
+}
+/*ENDPARSER*/
+
+const $=id=>document.getElementById(id),N=n=>(Math.round(n*100)/100).toLocaleString('en-IN');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fd=d=>d?d.getUTCDate()+' '+MON[d.getUTCMonth()]+' '+d.getUTCFullYear():'—';
+let P=[],cur=-1,F={q:'',cat:'',uom:'',iss:false},Q='',view='proj',IV={by:'name',off:new Set(),cols:false,q:'',cat:'',sort:'qty',from:'',to:''};
+
+const bars=(m,max)=>{const e=Object.entries(m).sort((a,b)=>b[1]-a[1]),mx=max||Math.max(1,...e.map(x=>x[1]));
+  return e.map(([k,v])=>`<div class="bar"><span title="${esc(k)}">${esc(k)}</span><i style="width:${Math.max(3,100*v/mx)}%"></i><b>${v}</b></div>`).join('')||'<p class="note">No data</p>'};
+const tally=(arr,f)=>{const m={};arr.forEach(x=>{const k=f(x);if(k!=null&&k!=='')m[k]=(m[k]||0)+1});return m};
+const K=(l,v,s,c)=>`<div class="kpi ${c||''}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s||'&nbsp;'}</div></div>`;
+const iss=p=>({miss:p.items.filter(i=>i.kind==='none').length,rep:p.items.filter(i=>i.rep).length,qc:p.items.filter(i=>i.qc).length});
+
+function overview(){
+  const it=P.reduce((s,p)=>s+p.items.length,0),ms=P.reduce((s,p)=>s+iss(p).miss,0);
+  const mo=tally(P.filter(p=>p.date),p=>MON[p.date.getUTCMonth()]+' '+p.date.getUTCFullYear());
+  const q=Q.toLowerCase(),L=P.map((p,i)=>[p,i]).filter(([p])=>!q||(p.name+p.lift+p.loc+p.model).toLowerCase().includes(q));
+  return `<h2>Overview – ${P.length} project${P.length>1?'s':''} loaded</h2><div class="grid">`+
+   K('Projects / lifts',P.length,N(new Set(P.map(p=>p.lift)).size)+' unique lift IDs')+
+   K('Total item lines',N(it),'across all packing lists','a')+
+   K('Lines with no item code',N(ms),ms?'needs attention':'all coded',ms?'r':'g')+
+   K('Total floors',N(P.reduce((s,p)=>s+(p.floors||0),0)),'sum of all lifts')+`</div>
+  <h2>Distribution</h2><div class="two">
+   <div class="card"><b>By project location</b>${bars(tally(P,p=>p.loc))}</div>
+   <div class="card"><b>By capacity (kg)</b>${bars(tally(P,p=>p.cap&&p.cap+' kg'))}</div>
+   <div class="card"><b>By production month</b>${bars(mo)}</div>
+   <div class="card"><b>By controller model</b>${bars(tally(P,p=>p.model))}</div></div>
+  <h2>Projects</h2><div class="card"><div class="row" style="margin-bottom:10px"><input type="search" id="pq" placeholder="Search project, lift ID, location…" value="${esc(Q)}" style="min-width:260px"><span class="note" style="margin:0">Click a row for project-wise details</span></div>
+  <div class="scroll" style="max-height:560px"><table><thead><tr><th>Project</th><th>Lift ID</th><th class="n">Floors</th><th class="n">Capacity</th><th>Speed</th><th>Controller</th><th>Location</th><th>Production</th><th class="n">Items</th><th class="n">No code</th></tr></thead><tbody>`+
+  L.map(([p,i])=>`<tr class="clk" data-p="${i}"><td><b>${esc(p.name)}</b></td><td>${esc(p.lift)}</td><td class="n">${p.floors??'—'}</td><td class="n">${p.cap??'—'}</td><td>${esc(p.speed)}</td><td>${esc(p.model)}</td><td>${esc(p.loc)}</td><td>${fd(p.date)}</td><td class="n">${p.items.length}</td><td class="n">${iss(p).miss||''}</td></tr>`).join('')+'</tbody></table></div></div>';
+}
+
+function itemsHtml(p){
+  const q=F.q.toLowerCase(),L=p.items.filter(i=>(!q||(i.name+i.code+i.pkg).toLowerCase().includes(q))&&(!F.cat||i.cat===F.cat)&&(!F.uom||i.uom===F.uom)&&(!F.iss||i.kind==='none'||i.rep));
+  return `<div class="note" style="margin:0 0 8px">${L.length} of ${p.items.length} lines</div><table><thead><tr><th>SL</th><th>Package</th><th>Item code</th><th>Item name</th><th>Category</th><th>UOM</th><th class="n">Qty</th><th>QC</th><th>Flags</th></tr></thead><tbody>`+
+   L.map(i=>`<tr><td>${esc(i.sl)}</td><td>${esc(i.pkg)}</td><td>${esc(i.code)}</td><td>${esc(i.name)}</td><td>${esc(i.cat)}</td><td>${esc(i.uom)}</td><td class="n"><b>${N(i.qty)}</b></td><td>${esc(i.qc||'—')}</td><td>${i.kind==='none'?'<span class="tag r">No code</span>':''}${i.rep?`<span class="tag a">Code ×${i.rep}</span>`:''}</td></tr>`).join('')+'</tbody></table>';
+}
+
+function detail(p){
+  const s=iss(p),uq={};p.items.forEach(i=>{const u=i.uom||'—';(uq[u]=uq[u]||{l:0,q:0});uq[u].l++;uq[u].q+=i.qty});
+  const cats=tally(p.items,i=>i.cat),uoms=[...new Set(p.items.map(i=>i.uom).filter(Boolean))];
+  const S=(l,v)=>`<div><small>${l}</small><b>${v==null||v===''?'—':esc(v)}</b></div>`;
+  return `<div class="nav"><button class="sm" data-p="-1">← All projects</button><button class="sm" data-p="${cur-1}" ${cur<1?'disabled':''}>‹ Prev</button><button class="sm" data-p="${cur+1}" ${cur>=P.length-1?'disabled':''}>Next ›</button><span class="note" style="margin:0">${cur+1} of ${P.length}</span></div>
+  <div class="card"><h1 style="margin:0 0 6px;font-size:22px">${esc(p.name)}</h1><span class="tag">Lift ID ${esc(p.lift||'—')}</span><span class="tag">${esc(p.loc||'No location')}</span><span class="tag">${esc(p.file)}</span>
+  <div class="spec" style="margin-top:14px">${S('Production date',fd(p.date))+S('Controller model',p.model)+S('Serial number',p.serial)+S('Floors',p.floors)+S('Capacity',p.cap!=null?p.cap+' kg':'')+S('Rated speed',p.speed)+S('Travel height',p.travel!=null?p.travel+' m':'')+S('R&I electrical',p.elec)+S('R&I mechanical',p.mech)}</div></div>
+  <h2>Packing summary</h2><div class="grid">`+
+  K('Item lines',p.items.length,Object.keys(cats).length+' categories')+
+  K('Packages / boxes',new Set(p.items.map(i=>i.pkg).filter(Boolean)).size||'—','named packages')+
+  K('No item code',s.miss,s.miss?'lines to complete':'all coded',s.miss?'r':'g')+
+  K('Repeated codes',s.rep,'lines sharing a code',s.rep?'a':'g')+
+  K('QC checked',s.qc+' / '+p.items.length,s.qc?'':'QC pending on every line',s.qc===p.items.length?'g':'a')+`</div>
+  <div class="two" style="margin-top:14px"><div class="card"><b>Item lines by category</b>${bars(cats)}</div>
+  <div class="card"><b>Quantity by unit</b><table><thead><tr><th>UOM</th><th class="n">Lines</th><th class="n">Total qty</th></tr></thead><tbody>`+
+  Object.entries(uq).sort((a,b)=>b[1].l-a[1].l).map(([u,v])=>`<tr><td>${esc(u)}</td><td class="n">${v.l}</td><td class="n"><b>${N(v.q)}</b></td></tr>`).join('')+`</tbody></table></div></div>
+  <h2>Item list</h2><div class="card"><div class="row" style="margin-bottom:10px"><input type="search" id="iq" placeholder="Search item, code, package…" value="${esc(F.q)}" style="min-width:240px">
+  <select id="ic"><option value="">All categories</option>${Object.keys(cats).map(c=>`<option ${F.cat===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <select id="iu"><option value="">All units</option>${uoms.map(c=>`<option ${F.uom===c?'selected':''}>${esc(c)}</option>`).join('')}</select>
+  <label><input type="checkbox" id="ii" ${F.iss?'checked':''}> Issues only</label></div>
+  <div class="scroll" style="max-height:560px" id="itab">${itemsHtml(p)}</div></div>
+  <p class="note">Categories are guessed automatically from item names. “Repeated code” means the same item code appears on more than one line of this packing list.</p>`;
+}
+
+function render(){
+  $('dash').hidden=!P.length;$('drop').hidden=P.length>0;
+  $('reset').hidden=!P.length;$('pick').textContent=P.length?'＋ Add more files':'⬆ Upload files';
+  if(!P.length){$('meta').textContent='Walton Lift · Lift Electrical Packing List · upload one, many or a ZIP of .xlsx files';$('dash').innerHTML='';return}
+  $('meta').textContent='Walton Lift · '+P.length+' project'+(P.length>1?'s':'')+' loaded · drop more files anytime to add them';
+  const tabs=`<div class="nav" style="margin-top:0"><button class="sm ${view==='proj'?'on':''}" data-v="proj">📁 Projects</button><button class="sm ${view==='items'?'on':''}" data-v="items">🔢 Item-wise quantity</button></div>`;
+  $('dash').innerHTML=tabs+(view==='items'?itemView():cur<0?overview():detail(P[cur]));
+  if(view==='items')wireItems();else if(cur<0){$('pq').oninput=e=>{Q=e.target.value;const f=e.target.selectionStart;render();$('pq').focus();$('pq').setSelectionRange(f,f)}}
+  else{const re=()=>{$('itab').innerHTML=itemsHtml(P[cur])};
+    $('iq').oninput=e=>{F.q=e.target.value;re()};$('ic').onchange=e=>{F.cat=e.target.value;re()};$('iu').onchange=e=>{F.uom=e.target.value;re()};$('ii').onchange=e=>{F.iss=e.target.checked;re()}}
+}
+function agg(){
+  const ps=P.map((p,i)=>[p,i]).filter(([p,i])=>!IV.off.has(i)&&inRange(p)),m=new Map();
+  ps.forEach(([p,i])=>p.items.forEach(it=>{
+    const nm=it.name.toLowerCase().replace(/\s+/g,' '),code=it.kind==='none'?'':it.code;
+    const key=(IV.by==='code'?(code||'(no code) '+nm):IV.by==='both'?code+'|'+nm:nm)+'|'+it.uom;
+    let g=m.get(key);if(!g){g={key,names:new Set(),codes:new Set(),cat:it.cat,uom:it.uom,qty:0,lines:0,proj:{}};m.set(key,g)}
+    g.names.add(it.name);if(code)g.codes.add(code);g.qty+=it.qty;g.lines++;g.proj[i]=(g.proj[i]||0)+it.qty}));
+  return {rows:[...m.values()],ps};
+}
+function itemView(){
+  const cats=[...new Set(P.flatMap(p=>p.items.map(i=>i.cat)))].sort();
+  return `<h2>Item-wise quantity</h2><div class="card"><div class="row" style="margin-bottom:12px;justify-content:flex-start">
+  <select id="vb"><option value="name">Group by item name</option><option value="code">Group by item code</option><option value="both">Group by name + code</option></select>
+  <select id="vc"><option value="">All categories</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+  <select id="vs"><option value="qty">Sort: highest quantity</option><option value="name">Sort: name A–Z</option><option value="proj">Sort: most projects</option></select>
+  <input type="search" id="vq" placeholder="Search item name or code…" value="${esc(IV.q)}" style="min-width:220px">
+  <label class="note" style="margin:0">Production date from <input type="date" id="vf"></label><label class="note" style="margin:0">to <input type="date" id="vto"></label><button class="sm" id="vclr">Clear dates</button>
+  <label><input type="checkbox" id="vcol"> Per-project columns</label><span style="flex:1"></span><button class="sm" id="vxl">⬇ Excel</button><button class="sm" id="vpdf">⬇ PDF</button>
+  <details id="vp" style="position:relative"><summary class="sm" id="vpc" style="display:inline-block;list-style:none"></summary><div class="card" style="position:absolute;z-index:5;max-height:320px;overflow:auto;min-width:300px;border:1px solid var(--line)"><div class="row" style="margin-bottom:6px"><button class="sm" id="vall">All</button><button class="sm" id="vnone">None</button></div>${P.map((p,i)=>`<label style="display:block;padding:3px 0"><input type="checkbox" data-i="${i}" ${IV.off.has(i)?'':'checked'}> ${esc(p.name)} <small style="color:var(--mut)">${esc(p.lift)}</small></label>`).join('')}</div></details>
+  </div><div id="vt"></div></div><p class="note">Quantities are added up only for the same unit (UOM), so MTR and PCS are never mixed. “Name variants” means the same item is spelled slightly differently in different lists.</p>`;
+}
+function itemTable(){
+  const {L,ps,first}=itemData();
+  if(!ps.length)return '<p class="note">No projects in scope \u2013 check the project selection and the production date range.</p>';
+  const uq={};L.forEach(g=>{const u=g.uom||'—';uq[u]=(uq[u]||0)+g.qty});
+  const cols=IV.cols&&ps.length<=15;
+  const nm=g=>esc(first(g))+(g.names.size>1?` <span class="tag">+${g.names.size-1} name variant${g.names.size>2?'s':''}</span>`:'');
+  const cd=g=>([...g.codes].slice(0,3).map(esc).join(', ')+(g.codes.size>3?' +'+(g.codes.size-3):''))||'—';
+  return `<div class="grid" style="margin-bottom:12px">`+K('Item groups',N(L.length),'grouped by '+({name:'item name',code:'item code',both:'name + code'}[IV.by]))+K('Projects in scope',ps.length,'of '+P.length+' loaded'+((IV.from||IV.to)?' \u00b7 date filter on':''))+K('Item lines',N(L.reduce((s,g)=>s+g.lines,0)),'rows being added up','a')+`</div>
+  <div style="margin-bottom:10px"><b>Total quantity by unit:</b> ${Object.entries(uq).map(([u,v])=>`<span class="tag">${esc(u)} ${N(v)}</span>`).join('')||'—'}</div>`+
+  '<p class="note" style="margin:0 0 8px">💡 Click any row to track which projects this item was delivered to.</p>'+(IV.cols&&!cols?'<div class="warn">Per-project columns work for up to 15 projects – deselect some projects to use them.</div>':'')+
+  `<div class="scroll" style="max-height:600px"><table><thead><tr><th>Item name</th><th>Item code</th><th>Category</th><th>UOM</th><th class="n">Total qty</th><th class="n">Projects</th><th class="n">Lines</th>${cols?ps.map(([p])=>`<th class="n" title="${esc(p.name)}">${esc(p.lift||p.name.slice(0,12))}</th>`).join(''):''}</tr></thead><tbody>`+
+  L.slice(0,800).map((g,gi)=>`<tr class="clk" data-g="${gi}" title="Click to see which projects received this item"><td>${nm(g)}</td><td>${cd(g)}</td><td>${esc(g.cat)}</td><td>${esc(g.uom)}</td><td class="n"><b>${N(g.qty)}</b></td><td class="n"><span class="tag">${Object.keys(g.proj).length} ›</span></td><td class="n">${g.lines}</td>${cols?ps.map(([p,i])=>`<td class="n">${g.proj[i]!=null?N(g.proj[i]):''}</td>`).join(''):''}</tr>`).join('')+'</tbody></table></div>'+(L.length>800?'<p class="note">Showing first 800 groups – use search or filters to narrow down.</p>':'');
+}
+const inRange=p=>{if(!IV.from&&!IV.to)return true;if(!p.date)return false;const d=p.date.toISOString().slice(0,10);return(!IV.from||d>=IV.from)&&(!IV.to||d<=IV.to)};
+function itemData(){
+  const {rows,ps}=agg(),q=IV.q.toLowerCase(),first=g=>[...g.names][0];
+  const L=rows.filter(g=>(!q||([...g.names].join(' ')+' '+[...g.codes].join(' ')).toLowerCase().includes(q))&&(!IV.cat||g.cat===IV.cat))
+    .sort(IV.sort==='name'?(a,b)=>first(a).localeCompare(first(b)):IV.sort==='proj'?(a,b)=>Object.keys(b.proj).length-Object.keys(a.proj).length||b.qty-a.qty:(a,b)=>b.qty-a.qty);
+  return {L,ps,first};
+}
+const filt=()=>[['Group by',{name:'Item name',code:'Item code',both:'Name + code'}[IV.by]],['Category',IV.cat||'All'],['Search',IV.q||'\u2014'],['Production date range',IV.from||IV.to?(IV.from||'\u2026')+' to '+(IV.to||'\u2026'):'All dates'],['Projects included',agg().ps.length+' of '+P.length],['Sort',{qty:'Highest quantity',name:'Name A\u2013Z',proj:'Most projects'}[IV.sort]]];
+const codesOf=g=>[...g.codes].slice(0,3).join(', ')+(g.codes.size>3?' +'+(g.codes.size-3):'');
+const warnMsg=m=>{$('msgs').innerHTML='<div class="warn">\u26a0 '+esc(m)+'</div>'};
+async function saveFile(name,data){
+  let dl=null;try{dl=window.claude&&claude.use?await claude.use('downloads'):null}catch(e){}
+  if(dl){try{await dl.save({filename:name,data})}catch(e){if(!e||e.code!=='declined')warnMsg('Download failed: '+((e&&(e.message||e.code))||'unknown error'))}return}
+  const u=URL.createObjectURL(new Blob([data])),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000);
+}
+/* ---- Excel writer (minimal .xlsx built with JSZip) ---- */
+const XE=s=>String(s==null?'':s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const colL=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+function sheetXml(rows,widths){
+  const body=rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((c,ci)=>{
+    if(c==null||c==='')return '';const ref=colL(ci)+(ri+1);
+    return typeof c==='number'?'<c r="'+ref+'" s="2"><v>'+c+'</v></c>':'<c r="'+ref+'"'+(ri===0?' s="1"':'')+' t="inlineStr"><is><t xml:space="preserve">'+XE(c)+'</t></is></c>'}).join('')+'</row>').join('');
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+widths.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>'+body+'</sheetData></worksheet>';
+}
+async function buildXlsx(sheets){
+  const H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RT='http://schemas.openxmlformats.org/officeDocument/2006/relationships',z=new JSZip();
+  z.file('[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>');
+  z.file('_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+RT+'/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  z.file('xl/workbook.xml',H+'<workbook xmlns="'+NS+'" xmlns:r="'+RT+'"><sheets>'+sheets.map((s,i)=>'<sheet name="'+XE(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>');
+  z.file('xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+RT+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(sheets.length+1)+'" Type="'+RT+'/styles" Target="styles.xml"/></Relationships>');
+  z.file('xl/styles.xml',H+'<styleSheet xmlns="'+NS+'"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.##"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B3197"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+  sheets.forEach((s,i)=>z.file('xl/worksheets/sheet'+(i+1)+'.xml',sheetXml(s.rows,s.widths)));
+  return z.generateAsync({type:'uint8array',compression:'DEFLATE'});
+}
+async function xlsxFor(){
+  const {L,ps,first}=itemData();
+  const r1=[['Item name','Item code(s)','Category','UOM','Total qty','Projects','Lines','Other name variants'].concat(ps.map(([p])=>'Lift '+(p.lift||p.name)))];
+  L.forEach(g=>r1.push([first(g),codesOf(g),g.cat,g.uom,g.qty,Object.keys(g.proj).length,g.lines,[...g.names].slice(1).join(' | ')].concat(ps.map(([p,i])=>g.proj[i]!=null?g.proj[i]:''))));
+  const f=[['Setting','Value'],['Report','Walton Lift \u2013 Item-wise quantity'],['Generated',new Date().toISOString().slice(0,16).replace('T',' ')]].concat(filt());
+  const tot={};L.forEach(g=>{tot[g.uom||'\u2014']=(tot[g.uom||'\u2014']||0)+g.qty});Object.entries(tot).forEach(([u,v])=>f.push(['Total qty ('+u+')',v]));
+  const dv=[['Item code(s)','Item name','Category','UOM','Project','Lift ID','Location','Production date','Qty delivered','Lines','Controller model']];
+  L.forEach(g=>ps.forEach(([p,k])=>{if(g.proj[k]!=null)dv.push([codesOf(g),first(g),g.cat,g.uom,p.name,p.lift,p.loc,fd(p.date),g.proj[k],p.items.filter(it=>keyOf(it)===g.key).length,p.model])}));
+  const pr=[['Project','Lift ID','Location','Production date','Capacity (kg)','Floors','Controller model','Item lines']].concat(ps.map(([p])=>[p.name,p.lift,p.loc,fd(p.date),p.cap==null?'':p.cap,p.floors==null?'':p.floors,p.model,p.items.length]));
+  return buildXlsx([{name:'Item-wise quantity',rows:r1,widths:[48,22,24,8,12,10,8,36].concat(ps.map(()=>14))},{name:'Filters',rows:f,widths:[26,40]},{name:'Projects',rows:pr,widths:[48,12,24,16,13,8,24,11]},{name:'Item delivery',rows:dv,widths:[22,48,24,8,48,12,24,16,14,8,24]}]);
+}
+/* ---- PDF writer (plain PDF 1.4, Helvetica) ---- */
+const HW=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const pw=(s,sz)=>{let w=0;for(const c of s){const k=c.charCodeAt(0);w+=k>=32&&k<=126?HW[k-32]:556}return w*sz/1000};
+const asc=s=>String(s==null?'':s).replace(/[\u2013\u2014]/g,'-').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\u2026/g,'...').replace(/[^\x20-\x7e]/g,'?');
+const pe=s=>s.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+function wrap(s,w,sz){
+  const out=[];let cur='';
+  asc(s).split(' ').forEach(word=>{
+    const t=cur?cur+' '+word:word;if(pw(t,sz)<=w){cur=t;return}
+    if(cur)out.push(cur);cur=word;
+    while(pw(cur,sz)>w&&cur.length>1){let k=cur.length;while(k>1&&pw(cur.slice(0,k),sz)>w)k--;out.push(cur.slice(0,k));cur=cur.slice(k)}});
+  out.push(cur);return out;
+}
+function buildPdf(o){
+  const PW=842,PH=595,M=28,sz=8,lh=10.5,pad=3,W=PW-2*M,tw=o.widths.reduce((a,b)=>a+b,0),cw=o.widths.map(w=>w/tw*W),xs=[];
+  cw.reduce((a,w,i)=>(xs[i]=M+a,a+w),0);
+  const pages=[];let ops,y;
+  const txt=(s,x,yy,f,size,col)=>ops.push((col||'0 g')+' BT /'+f+' '+size+' Tf '+x.toFixed(1)+' '+yy.toFixed(1)+' Td ('+pe(s)+') Tj ET');
+  const isN=i=>o.num.includes(i);
+  const hdr=()=>{ops.push('0.043 0.192 0.592 rg '+M+' '+(y-16)+' '+W+' 16 re f');
+    o.head.forEach((h,i)=>{const s=asc(h);txt(s,isN(i)?xs[i]+cw[i]-pad-pw(s,sz)*1.06:xs[i]+pad,y-11,'F2',sz,'1 g')});y-=16};
+  const np=()=>{ops=[];pages.push(ops);y=PH-M};
+  np();ops.push('0.043 0.192 0.592 rg 0 '+(PH-54)+' '+PW+' 54 re f');txt(asc(o.title),M,PH-34,'F2',16,'1 g');
+  y=PH-54-8;o.meta.forEach(m=>wrap(m,W,8).forEach(l=>{txt(l,M,y-8,'F1',8,'0.25 g');y-=11}));y-=6;hdr();
+  o.rows.forEach((r,ri)=>{
+    const cells=r.map((c,i)=>isN(i)?[asc(c)]:wrap(c,cw[i]-2*pad,sz)),h=Math.max(...cells.map(c=>c.length))*lh+2*pad-2;
+    if(y-h<M+14){np();hdr()}
+    if(ri%2)ops.push('0.95 0.96 0.99 rg '+M+' '+(y-h).toFixed(1)+' '+W+' '+h.toFixed(1)+' re f');
+    cells.forEach((lines,i)=>lines.forEach((l,k)=>txt(l,isN(i)?xs[i]+cw[i]-pad-pw(l,sz)*(i===4?1.06:1):xs[i]+pad,y-pad-sz-k*lh+2,i===4?'F2':'F1',sz)));
+    y-=h});
+  pages.forEach((p,i)=>{ops=p;txt('Walton Lift - Item-wise quantity report',M,14,'F1',7,'0.4 g');const s='Page '+(i+1)+' of '+pages.length;txt(s,PW-M-pw(s,7),14,'F1',7,'0.4 g')});
+  const objs=[],add=s=>objs.push(s);
+  add('<< /Type /Catalog /Pages 2 0 R >>');
+  add('<< /Type /Pages /Kids ['+pages.map((_,i)=>(5+2*i)+' 0 R').join(' ')+'] /Count '+pages.length+' >>');
+  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  pages.forEach((p,i)=>{const c=p.join('\n');
+    add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+PW+' '+PH+'] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(6+2*i)+' 0 R >>');
+    add('<< /Length '+c.length+' >>\nstream\n'+c+'\nendstream')});
+  let out='%PDF-1.4\n';const off=[];
+  objs.forEach((s,i)=>{off.push(out.length);out+=(i+1)+' 0 obj\n'+s+'\nendobj\n'});
+  const xr=out.length;
+  out+='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+(objs.length+1)+' /Root 1 0 R >>\nstartxref\n'+xr+'\n%%EOF';
+  return new TextEncoder().encode(out);
+}
+function pdfFor(){
+  const {L,ps,first}=itemData(),cols=IV.cols&&ps.length<=8,tot={};
+  L.forEach(g=>{const u=g.uom||'-';tot[u]=(tot[u]||0)+g.qty});
+  const head=['Item name','Item code','Category','UOM','Total qty','Projects','Lines'].concat(cols?ps.map(([p])=>p.lift||'-'):[]);
+  const rows=L.map(g=>[first(g)+(g.names.size>1?' (+'+(g.names.size-1)+' name variants)':''),codesOf(g),g.cat,g.uom,N(g.qty),String(Object.keys(g.proj).length),String(g.lines)].concat(cols?ps.map(([p,i])=>g.proj[i]!=null?N(g.proj[i]):''):[]));
+  return buildPdf({title:'Walton Lift - Item-wise Quantity Report',head,rows,widths:[4.2,1.5,1.7,.6,1,.8,.6].concat(cols?ps.map(()=>1):[]),num:[4,5,6].concat(cols?ps.map((_,k)=>7+k):[]),
+    meta:[filt().map(x=>x.join(': ')).join('   |   '),'Total quantity by unit: '+(Object.entries(tot).map(([u,v])=>u+' '+N(v)).join(', ')||'-'),'Generated: '+new Date().toISOString().slice(0,16).replace('T',' ')+'   |   '+L.length+' item groups'+(IV.cols&&!cols?'   |   (per-project columns omitted: more than 8 projects - use the Excel file)':'')]});
+}
+const stamp=()=>new Date().toISOString().slice(0,10);
+async function exportXlsx(){const {L}=itemData();if(!L.length)return warnMsg('Nothing to download \u2013 no items match the current filters.');$('msgs').innerHTML='';await saveFile('Walton_Lift_ItemWise_Qty_'+stamp()+'.xlsx',await xlsxFor())}
+async function exportPdf(){const {L}=itemData();if(!L.length)return warnMsg('Nothing to download \u2013 no items match the current filters.');$('msgs').innerHTML='';await saveFile('Walton_Lift_ItemWise_Qty_'+stamp()+'.pdf',pdfFor())}
+const keyOf=it=>{const nm=it.name.toLowerCase().replace(/\s+/g,' '),code=it.kind==='none'?'':it.code;return(IV.by==='code'?(code||'(no code) '+nm):IV.by==='both'?code+'|'+nm:nm)+'|'+it.uom};
+function track(i){
+  const {L,ps,first}=itemData(),g=L[i];if(!g)return;
+  const got=ps.filter(([p,k])=>g.proj[k]!=null).map(([p,k])=>({p,k,q:g.proj[k],ln:p.items.filter(it=>keyOf(it)===g.key).length})).sort((a,b)=>b.q-a.q);
+  const miss=ps.filter(([p,k])=>g.proj[k]==null);
+  $('dlg').innerHTML=`<div class="row"><div><b style="font-size:16px">${esc(first(g))}</b><div class="note" style="margin:2px 0 0">${esc(codesOf(g)||'No item code')} · ${esc(g.cat)} · ${esc(g.uom||'—')}</div></div><button class="sm" onclick="this.closest('dialog').close()">Close</button></div>
+  <div class="grid" style="margin:12px 0">${K('Total delivered',N(g.qty)+' '+esc(g.uom),'across '+got.length+' project'+(got.length>1?'s':''),'g')}${K('Not delivered to',miss.length,'of '+ps.length+' projects in scope',miss.length?'a':'g')}</div>
+  <div class="scroll" style="max-height:46vh"><table><thead><tr><th>Project</th><th>Lift ID</th><th>Location</th><th>Production</th><th class="n">Qty</th><th class="n">Lines</th><th></th></tr></thead><tbody>${got.map(r=>`<tr><td><b>${esc(r.p.name)}</b></td><td>${esc(r.p.lift)}</td><td>${esc(r.p.loc)}</td><td>${fd(r.p.date)}</td><td class="n"><b>${N(r.q)}</b> ${esc(g.uom)}</td><td class="n">${r.ln}</td><td><button class="sm" data-p="${r.k}">Open ›</button></td></tr>`).join('')}</tbody></table></div>
+  ${miss.length?`<details style="margin-top:10px"><summary class="note" style="cursor:pointer">Projects without this item (${miss.length})</summary><div class="note">${miss.map(([p])=>esc(p.name)+' ('+esc(p.lift)+')').join(' · ')}</div></details>`:''}`;
+  $('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
+  $('dlg').showModal();
+}
+function wireItems(){
+  $('vb').value=IV.by;$('vc').value=IV.cat;$('vs').value=IV.sort;$('vcol').checked=IV.cols;
+  $('vf').value=IV.from;$('vto').value=IV.to;const upd=()=>{$('vt').innerHTML=itemTable();$('vpc').textContent='Projects ('+agg().ps.length+'/'+P.length+') \u25be'};
+  $('vb').onchange=e=>{IV.by=e.target.value;upd()};
+  $('vc').onchange=e=>{IV.cat=e.target.value;upd()};
+  $('vs').onchange=e=>{IV.sort=e.target.value;upd()};
+  $('vcol').onchange=e=>{IV.cols=e.target.checked;upd()};
+  $('vq').oninput=e=>{IV.q=e.target.value;upd()};
+  $('vp').onchange=e=>{const i=e.target.dataset.i;if(i==null)return;e.target.checked?IV.off.delete(+i):IV.off.add(+i);upd()};
+  const all=on=>{IV.off=on?new Set():new Set(P.map((p,i)=>i));A($('vp').querySelectorAll('input')).forEach(c=>c.checked=on);upd()};
+  $('vall').onclick=()=>all(true);$('vnone').onclick=()=>all(false);
+  $('vf').onchange=e=>{IV.from=e.target.value;upd()};$('vto').onchange=e=>{IV.to=e.target.value;upd()};
+  $('vclr').onclick=()=>{IV.from=IV.to='';$('vf').value=$('vto').value='';upd()};
+  $('vxl').onclick=exportXlsx;$('vpdf').onclick=exportPdf;
+  upd();
+}
+async function handle(files){
+  const msgs=[];
+  for(const f of files){
+    try{
+      for(const x of await extract(await f.arrayBuffer(),f.name)){
+        const base=x.name.split('/').pop().replace(/\.xlsx$/i,'');let got=0;
+        for(const sh of await readXlsx(x.buf)){
+          const p=parsePacking(sh.rows,base,sh.name);if(!p)continue;got++;
+          if(P.some(q=>q.lift&&q.lift===p.lift&&q.name===p.name))msgs.push('Skipped duplicate: '+base+' (Lift ID '+p.lift+' already loaded)');else P.push(p)}
+        if(!got)msgs.push('No packing list table found in '+x.name)}
+    }catch(e){msgs.push('Could not read '+f.name+': '+e.message)}
+  }
+  $('msgs').innerHTML=msgs.map(m=>`<div class="warn">⚠ ${esc(m)}</div>`).join('');
+  P.sort((a,b)=>a.name.localeCompare(b.name));IV.off=new Set();cur=P.length===1?0:-1;F={q:'',cat:'',uom:'',iss:false};render();
+}
+$('pick').onclick=$('drop').onclick=()=>$('file').click();
+$('reset').onclick=()=>{P=[];cur=-1;view='proj';IV.off=new Set();IV.q='';IV.cat='';IV.from=IV.to='';$('msgs').innerHTML='';render()};
+$('file').onchange=e=>{handle(A(e.target.files));e.target.value=''};
+['dragover','dragenter'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.add('over')}));
+['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{e.preventDefault();$('drop').classList.remove('over')}));
+document.addEventListener('drop',e=>handle(A(e.dataTransfer.files)));
+document.addEventListener('click',e=>{const tg=e.target.closest('[data-g]');if(tg){track(+tg.dataset.g);return}const v=e.target.closest('[data-v]');if(v){view=v.dataset.v;render();window.scrollTo(0,0);return}const c=e.target.closest('[data-p]');if(c&&!c.disabled){cur=+c.dataset.p;view='proj';if($('dlg').open)$('dlg').close();F={q:'',cat:'',uom:'',iss:false};render();window.scrollTo(0,0)}});
+</script>
+</body>
+</html>
