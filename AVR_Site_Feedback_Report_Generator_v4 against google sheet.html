@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AVR Site Feedback Report Generator</title>
+<style>
+:root{
+  --navy:#173653;--navy2:#214d70;--teal:#148b8a;--teal-soft:#e8f5f4;
+  --ink:#233244;--muted:#64748b;--line:#dce4ec;--bg:#f4f7fa;--white:#fff;
+  --red:#b93838;--red-bg:#fff0ef;--amber:#946200;--amber-bg:#fff7df;
+  --green:#19724a;--green-bg:#eaf7ef;--shadow:0 8px 24px rgba(23,54,83,.07);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+.topbar{background:linear-gradient(115deg,var(--navy),#245d78);color:white;padding:24px clamp(18px,4vw,52px)}
+.topbar-inner{max-width:1440px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:14px}
+.brand-icon{width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.13);display:grid;place-items:center}
+.brand h1{font-size:21px;margin:0;font-weight:750;letter-spacing:.1px}
+.brand p{margin:3px 0 0;color:#d7e5ee;font-size:12px}
+.top-actions{display:flex;gap:10px;flex-wrap:wrap}
+.btn{border:1px solid transparent;border-radius:9px;padding:10px 15px;font-weight:650;transition:.15s;display:inline-flex;align-items:center;gap:8px}
+.btn-primary{background:var(--teal);color:white}
+.btn-primary:hover{background:#0f7777}
+.btn-light{background:white;color:var(--navy)}
+.btn-outline{background:white;color:var(--navy);border-color:var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.container{max-width:1440px;margin:26px auto;padding:0 clamp(14px,3vw,38px) 50px}
+.upload-card,.panel{background:white;border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow)}
+.upload-card{padding:20px 22px;margin-bottom:20px}
+.upload-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap}
+.upload-head h2{font-size:16px;margin:0 0 4px;color:var(--navy)}
+.upload-head p{margin:0;color:var(--muted);font-size:12px}
+.dropzone{margin-top:16px;border:1.5px dashed #9fb6c8;border-radius:12px;background:#f8fbfd;padding:23px;text-align:center;transition:.15s}
+.dropzone.drag{background:var(--teal-soft);border-color:var(--teal)}
+.dropzone strong{display:block;color:var(--navy);font-size:14px;margin:6px 0 3px}
+.dropzone span{font-size:12px;color:var(--muted)}
+.file-meta{display:none;margin-top:12px;background:#f2f8fb;border:1px solid #d8e7ef;border-radius:9px;padding:10px 12px;font-size:12px;color:#36546b}
+.file-meta.show{display:block}
+.alert{display:none;margin-top:12px;padding:10px 12px;border-radius:9px;font-size:12px}
+.alert.show{display:block}.alert.error{background:var(--red-bg);color:var(--red)}.alert.info{background:#edf6fb;color:#285a7d}
+.toolbar{display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:18px 0}
+.toolbar.show{display:flex}
+.toolbar-left{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:#eaf3f8;color:#315a76;font-size:11px;font-weight:700}
+.pill.green{background:var(--green-bg);color:var(--green)}
+.section-title{font-size:16px;color:var(--navy);font-weight:750;margin:22px 0 12px}
+.kpi-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+.kpi{background:white;border:1px solid var(--line);border-radius:13px;padding:15px;box-shadow:var(--shadow);min-height:95px}
+.kpi .label{font-size:11px;color:var(--muted);font-weight:650}
+.kpi .value{font-size:25px;color:var(--navy);font-weight:800;margin-top:7px;letter-spacing:-.5px}
+.kpi .hint{font-size:10px;color:var(--muted);margin-top:2px}
+.kpi.warning .value{color:var(--red)}
+.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.panel{padding:17px;min-width:0}
+.panel h3{font-size:13px;color:var(--navy);margin:0 0 3px;font-weight:750}
+.panel .sub{font-size:11px;color:var(--muted);margin:0 0 12px}
+.chart-wrap{height:260px;position:relative}
+.chart-wrap.small{height:220px}
+.findings{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.finding{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fbfdfe;font-size:12px}
+.finding b{display:block;color:var(--navy);margin-bottom:3px;font-size:12px}
+.finding.critical{border-left:4px solid var(--red)}
+.finding.info{border-left:4px solid var(--teal)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:11px;min-width:700px}
+th{background:var(--navy);color:white;text-align:left;padding:10px 9px;font-weight:700;white-space:nowrap}
+td{padding:9px;border-bottom:1px solid #e8edf2;vertical-align:top}
+tbody tr:nth-child(even){background:#f8fafc}
+tbody tr:hover{background:#eff7fa}
+.status{display:inline-block;padding:3px 7px;border-radius:99px;font-size:10px;font-weight:700;white-space:nowrap}
+.status.solved{background:var(--green-bg);color:var(--green)}
+.status.observation{background:var(--amber-bg);color:var(--amber)}
+.status.missing{background:var(--red-bg);color:var(--red)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.filters input,.filters select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:white;color:var(--ink);font-size:11px}
+.filters input{min-width:230px}
+.action-list{display:grid;gap:9px}
+.action{display:grid;grid-template-columns:90px minmax(150px,220px) 1fr;gap:12px;padding:12px;border:1px solid var(--line);border-radius:10px;align-items:start}
+.priority{font-size:10px;font-weight:800;padding:5px 7px;border-radius:6px;text-align:center}
+.priority.immediate{background:var(--red-bg);color:var(--red)}
+.priority.high{background:var(--amber-bg);color:var(--amber)}
+.priority.medium{background:#eaf3f8;color:#315a76}
+.priority.process{background:#f0edfa;color:#66509a}
+.action strong{font-size:12px;color:var(--navy)}
+.action p{margin:0;font-size:11px;color:#526273}
+.method-note{font-size:11px;color:var(--muted);line-height:1.6}
+.empty-state{text-align:center;padding:30px;color:var(--muted);font-size:12px}
+.footer{text-align:center;color:#8a98a7;font-size:10px;margin-top:28px}
+.hidden{display:none!important}
+@media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.grid-2,.grid-3{grid-template-columns:1fr}.findings{grid-template-columns:1fr}.action{grid-template-columns:80px 1fr}.action p{grid-column:2}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.brand h1{font-size:17px}}
+@media print{body{background:white}.topbar,.upload-card,.toolbar,.filters,.top-actions{display:none!important}.container{max-width:none;margin:0;padding:0}.panel,.kpi{box-shadow:none;break-inside:avoid}.section-title{break-after:avoid}.table-wrap{overflow:visible}table{font-size:8px}.footer{display:none}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none"><path d="M4 18V6m0 12h16M7 14l3-4 3 2 4-6" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17" cy="6" r="1.5" fill="#64d5cf"/></svg>
+      </div>
+      <div><h1>AVR Site Feedback Report Generator</h1><p>Raw Excel in. Management-ready analysis and Excel report out.</p></div>
+    </div>
+    <div class="top-actions">
+      <button class="btn btn-light" id="printBtn" disabled onclick="window.print()">Print / Save PDF</button>
+      <button class="btn btn-primary" id="exportBtn" disabled>Download Excel Report</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="upload-card">
+    <div class="upload-head">
+      <div><h2>1. Upload raw field data</h2><p>Supports .xlsx, .xls and .csv. The generator looks for the raw incident sheet and filters AVR-related records.</p></div>
+      <span class="pill" id="libraryStatus">Loading Excel libraries…</span>
+    </div>
+    <div class="dropzone" id="dropzone">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16.5v2A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5v-2" stroke="#148b8a" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <strong>Drop your Excel file here, or browse to upload</strong>
+      <span>Recommended: raw field feedback workbook with incident date, concern team, lift ID, problem and AVR sub-category.</span>
+      <div style="margin-top:13px"><label for="fileInput" class="btn btn-primary">Choose Excel / CSV file</label><input id="fileInput" type="file" accept=".xlsx,.xls,.csv" hidden></div>
+    </div>
+    <div class="file-meta" id="fileMeta"></div>
+    <div class="alert" id="alert"></div>
+  </section>
+
+  <section id="reportArea" class="hidden">
+    <div class="toolbar show">
+      <div class="toolbar-left">
+        <span class="pill green" id="sourcePill">Source detected</span>
+        <span class="pill" id="recordPill">0 AVR records</span>
+        <span class="pill" id="datePill">Date range</span>
+      </div>
+      <div class="toolbar-left">
+        <button class="btn btn-outline" id="replaceBtn">Upload another file</button>
+        <button class="btn btn-primary" id="exportBtn2">Download Excel Report</button>
+      </div>
+    </div>
+
+    <h2 class="section-title">2. Executive dashboard</h2>
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <h3>Executive findings</h3><p class="sub">Automatically generated from the uploaded records.</p>
+        <div class="findings" id="findings"></div>
+      </div>
+      <div class="panel">
+        <h3>AVR issue group distribution</h3><p class="sub">Classified from reported symptoms. Categories are not confirmed root causes.</p>
+        <div class="chart-wrap"><canvas id="issueChart"></canvas></div>
+      </div>
+    </div>
+
+    <h2 class="section-title">3. Incident trends and profile</h2>
+    <div class="grid-2">
+      <div class="panel"><h3>Monthly incident records</h3><p class="sub">Incident count by month, based on the dates in the source workbook.</p><div class="chart-wrap"><canvas id="monthlyChart"></canvas></div></div>
+      <div class="panel"><h3>Resolution status</h3><p class="sub">Blank status values are reported as “Not updated”.</p><div class="chart-wrap"><canvas id="statusChart"></canvas></div></div>
+    </div>
+    <div class="grid-3" style="margin-top:14px">
+      <div class="panel"><h3>Reporting team</h3><p class="sub">Records by concern team.</p><div class="chart-wrap small"><canvas id="teamChart"></canvas></div></div>
+      <div class="panel"><h3>Control system</h3><p class="sub">Records by control system.</p><div class="chart-wrap small"><canvas id="systemChart"></canvas></div></div>
+      <div class="panel"><h3>Lift capacity</h3><p class="sub">Records by capacity.</p><div class="chart-wrap small"><canvas id="capacityChart"></canvas></div></div>
+    </div>
+
+    <h2 class="section-title">4. Repeated lift / site patterns</h2>
+    <div class="panel">
+      <p class="sub">Repeated IDs are identified from the lift-ID field, including IDs embedded in combined values. The source repeated-problem flag is shown separately in the KPI summary.</p>
+      <div class="table-wrap"><table><thead><tr><th>Lift ID</th><th>Record count</th><th>Project / site examples</th><th>Dates reported</th><th>Follow-up note</th></tr></thead><tbody id="repeatBody"></tbody></table></div>
+    </div>
+
+    <h2 class="section-title">5. Recommended R&I action plan</h2>
+    <div class="panel"><p class="sub">Recommendations are rule-based prompts for technical review, not automated engineering diagnoses.</p><div class="action-list" id="actionList"></div></div>
+
+    <h2 class="section-title">6. AVR incident register</h2>
+    <div class="panel">
+      <div class="filters">
+        <input id="searchInput" type="search" placeholder="Search lift ID, project, problem...">
+        <select id="categoryFilter"><option value="">All issue groups</option></select>
+        <select id="statusFilter"><option value="">All statuses</option></select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Lift ID</th><th>Project / site</th><th>Team</th><th>Control system</th><th>Capacity</th><th>Reported issue</th><th>Issue group</th><th>Status</th><th>Repeated?</th><th>Feedback / remarks</th></tr></thead>
+          <tbody id="incidentBody"></tbody>
+        </table>
+      </div>
+      <p class="sub" id="tableCount" style="margin:10px 0 0"></p>
+    </div>
+
+    <h2 class="section-title">7. Methodology and limitations</h2>
+    <div class="panel method-note" id="methodNotes"></div>
+  </section>
+  <div class="footer">AVR Site Feedback Report Generator · Designed for repeatable R&I reporting · Data is processed in this browser session only.</div>
+</main>
+
+<script>
+// Load libraries with more than one CDN source. Chart.js and ExcelJS are optional;
+// SheetJS is required to read uploaded Excel files and provides the export fallback.
+(function(){
+  function loadGlobal(globalName, urls, timeoutMs=7000){
+    if(window[globalName]) return Promise.resolve(true);
+    return new Promise(resolve=>{
+      let index=0;
+      const tryNext=()=>{
+        if(window[globalName]) return resolve(true);
+        if(index>=urls.length) return resolve(false);
+        const url=urls[index++];
+        const script=document.createElement('script');
+        let settled=false;
+        const finish=(ok)=>{
+          if(settled) return;
+          settled=true;
+          clearTimeout(timer);
+          if(!ok) script.remove();
+          if(ok && window[globalName]) resolve(true);
+          else tryNext();
+        };
+        const timer=setTimeout(()=>finish(false),timeoutMs);
+        script.src=url;
+        script.async=true;
+        script.onload=()=>finish(!!window[globalName]);
+        script.onerror=()=>finish(false);
+        document.head.appendChild(script);
+      };
+      tryNext();
+    });
+  }
+  window.__avrLibrariesReady=Promise.all([
+    loadGlobal('XLSX',[
+      'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+      'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'
+    ]),
+    loadGlobal('ExcelJS',[
+      'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+      'https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js',
+      'https://cdn.jsdelivr.net/npm/exceljs@4.3.0/dist/exceljs.min.js'
+    ]),
+    loadGlobal('Chart',[
+      'https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js',
+      'https://unpkg.com/chart.js@4.4.4/dist/chart.umd.min.js',
+      'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'
+    ])
+  ]).then(([xlsx,exceljs,chart])=>({xlsx,exceljs,chart}));
+})();
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const ISSUE = {
+  output:"Output / Phase / Stability issue",
+  component:"Component / PCB / Coil fault / Burn",
+  protection:"Protection / Breaker / Neutral / Connection",
+  error:"Error code"
+};
+const chartRefs = {};
+let currentReport = null;
+
+const aliases = {
+  date:["dateofincident","incidentdate","date","reporteddate"],
+  liftId:["projectliftid","liftidreported","liftid","liftnumber","liftno"],
+  project:["projectname","projectsite","project","site"],
+  team:["concernteam","team","reportingteam"],
+  control:["controlsystem","controlsystemreported","system"],
+  capacity:["capacitykg","capacity"],
+  subcategory:["subcategory","subcat"],
+  problem:["problem","reportedsymptomenglishsummary","reportedsymptom","issuedescription","complaint","issue","description"],
+  issueGroup:["issuegroup"],
+  status:["statusreported","status","resolutionstatus"],
+  repeat:["repeatedproblem","repeatedproblemflag","repeat"],
+  repeatProject:["repeatedprojectnameandid","repeatedproject","repeatproject"],
+  feedbackDate:["feedbackdate"],
+  owner:["feedbackedby","feedbackowner","feedbackby","owner"],
+  feedback:["thefeedback","rif feedbackremarks","riffeedbackremarks","feedbackremarks","feedback"],
+  remarks:["remarks","remark","comments"],
+  person:["nameid","reportedby","name"]
+};
+function norm(v){return String(v??"").toLowerCase().replace(/[^a-z0-9]+/g,"")}
+function clean(v, fallback="Not stated"){
+  if(v===null||v===undefined||String(v).trim()===""||String(v).toLowerCase()==="nan") return fallback;
+  return String(v).replace(/\s+/g," ").trim();
+}
+function stripPrefix(v,prefix){
+  return String(v??"").replace(new RegExp("^\\s*"+prefix+"\\s*:\\s*","i"),"").trim();
+}
+function parseDate(v){
+  if(v instanceof Date && !isNaN(v)) return new Date(v.getFullYear(),v.getMonth(),v.getDate());
+  if(typeof v==="number" && window.XLSX && XLSX.SSF){
+    const p=XLSX.SSF.parse_date_code(v);
+    if(p) return new Date(p.y,p.m-1,p.d);
+  }
+  if(v!==null && v!==undefined && String(v).trim()){
+    const d=new Date(v);
+    if(!isNaN(d)) return new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  }
+  return null;
+}
+function fmtDate(d){
+  if(!d) return "Not stated";
+  return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+}
+function monthLabel(d){return d.toLocaleDateString("en-US",{month:"short",year:"numeric"})}
+function pickHeader(headers, key){
+  const h=headers.map((v,i)=>({i,n:norm(v)}));
+  for(const a of aliases[key]||[]){
+    const found=h.find(x=>x.n===norm(a));
+    if(found) return found.i;
+  }
+  return -1;
+}
+function scoreHeader(row){
+  const h=row.map(norm);
+  let score=0;
+  const keys=["date","liftId","project","team","control","capacity","subcategory","problem","issueGroup","status","repeat","feedbackDate","owner","feedback"];
+  keys.forEach(k=>{if(aliases[k].some(a=>h.includes(norm(a)))) score+=2});
+  if(h.includes("subcategory")&&h.includes("problem")) score+=8;
+  if(h.includes("reportedsymptomenglishsummary")&&h.includes("issuegroup")) score+=4;
+  return score;
+}
+function sheetRange(ws){
+  if(!ws["!ref"]) return null;
+  return XLSX.utils.decode_range(ws["!ref"]);
+}
+function inspectWorkbook(wb){
+  const candidates=[];
+  wb.SheetNames.forEach((name,idx)=>{
+    const lower=name.toLowerCase();
+    if(/dashboard|chart|pivot|summary/.test(lower)) return;
+    const ws=wb.Sheets[name], range=sheetRange(ws);
+    if(!range) return;
+    const endR=Math.min(range.e.r,35), endC=Math.min(range.e.c,45);
+    const sample=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true,range:{s:{r:0,c:0},e:{r:endR,c:endC}}});
+    let best={score:0,row:0,headers:[]};
+    sample.forEach((r,i)=>{
+      const s=scoreHeader(r);
+      if(s>best.score) best={score:s,row:i,headers:r};
+    });
+    if(best.score>=8){
+      let priority=best.score;
+      if(/field data|data from field team|raw data|incident data/.test(lower)) priority+=7;
+      if(best.headers.map(norm).includes("subcategory")&&best.headers.map(norm).includes("problem")) priority+=8;
+      if(/filtered|incident register/.test(lower)) priority-=2;
+      // Avoid accidental attempt to scan enormous formatted dashboards.
+      if((range.e.r>10000||range.e.c>500) && !/field data|raw data/.test(lower)) priority-=20;
+      candidates.push({name,idx,ws,range,headerRow:best.row,headers:best.headers,score:best.score,priority});
+    }
+  });
+  candidates.sort((a,b)=>b.priority-a.priority);
+  return candidates[0]||null;
+}
+function valueAt(row,idx){return idx>=0?row[idx]:null}
+function extractLiftIds(raw){
+  const s=String(raw??"").replace(/lift\s*id\s*[:#-]?/ig," ");
+  const matches=s.match(/\d{3,}/g)||[];
+  return [...new Set(matches)];
+}
+function classifyIssue(problem, remarks, feedback, existing){
+  const original=clean(existing,"");
+  if(original){
+    const s=original.toLowerCase();
+    if(/error/.test(s)) return ISSUE.error;
+    if(/component|pcb|coil|burn|card/.test(s)) return ISSUE.component;
+    if(/protection|breaker|neutral|connection|spd/.test(s)) return ISSUE.protection;
+    if(/output|phase|stability/.test(s)) return ISSUE.output;
+    return original;
+  }
+  const s=[problem,remarks,feedback].filter(Boolean).join(" ").toLowerCase();
+  if(/\be[\s-]?\d+\b|error\s*code|error code|ত্রুটি কোড/.test(s)) return ISSUE.error;
+  if(/coil|burn|burnt|bran issue|bran\b|pcb|main card|card fault|component fault|blinking|কয়েল|পুড়ে|পুড়ে|কার্ড|বোর্ড|ব্রান/.test(s)) return ISSUE.component;
+  if(/breaker|neutral|spd|connector|jack|connection|short|460\s*v|460\s*ভোল্ট|protection|circuit breaker|trip|ব্রেকার|নিউট্রাল|জ্যাক|কানেকশন|শর্ট|সার্কিট ব্রেকার/.test(s)) return ISSUE.protection;
+  return ISSUE.output;
+}
+function mapRow(row, headers, idxs){
+  const rawId=clean(valueAt(row,idxs.liftId),"Not stated");
+  let liftId=rawId;
+  const match=rawId.match(/lift\s*id\s*[:#-]?\s*([0-9][0-9\s,&/-]*)/i);
+  if(match) liftId=match[1].trim().replace(/\s+/g,"");
+  let project=clean(valueAt(row,idxs.project));
+  project=stripPrefix(project,"project");
+  const problem=clean(valueAt(row,idxs.problem),"No problem description");
+  const remarks=clean(valueAt(row,idxs.remarks),"");
+  const feedback=clean(valueAt(row,idxs.feedback),remarks||"No feedback recorded");
+  const existingGroup=clean(valueAt(row,idxs.issueGroup),"");
+  const group=classifyIssue(problem,remarks,feedback,existingGroup);
+  const subcat=clean(valueAt(row,idxs.subcategory),"");
+  return {
+    date:parseDate(valueAt(row,idxs.date)),
+    liftId, liftIds:extractLiftIds(liftId),
+    project,
+    team:clean(valueAt(row,idxs.team)),
+    control:clean(valueAt(row,idxs.control)),
+    capacity:valueAt(row,idxs.capacity),
+    problem, remarks, feedback,
+    issueGroup:group,
+    status:clean(valueAt(row,idxs.status),"Not updated"),
+    repeat:clean(valueAt(row,idxs.repeat),"No"),
+    repeatProject:clean(valueAt(row,idxs.repeatProject),""),
+    feedbackDate:parseDate(valueAt(row,idxs.feedbackDate)),
+    owner:clean(valueAt(row,idxs.owner)),
+    subcategory:subcat,
+    person:clean(valueAt(row,idxs.person)),
+    raw:row
+  };
+}
+function isAvrRecord(rec, hasSubcategory, hasIssueGroup){
+  if(hasSubcategory && rec.subcategory!=="Not stated") return /avr/i.test(rec.subcategory);
+  if(hasIssueGroup) return true;
+  const text=[rec.problem,rec.remarks,rec.feedback].join(" ");
+  return /avr|voltage|phase|coil|breaker|pcb|neutral|spd|কয়েল|আউট.?পুট|ফেজ|ব্রেকার|নিউট্রাল|ভোল্ট/i.test(text);
+}
+function parseCandidate(candidate){
+  const ws=candidate.ws, headerRow=candidate.headerRow, range=candidate.range;
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true,range:{s:{r:headerRow,c:0},e:{r:range.e.r,c:range.e.c}}});
+  const headers=(rows.shift()||[]).map(x=>String(x??"").trim());
+  const idxs={};
+  Object.keys(aliases).forEach(k=>idxs[k]=pickHeader(headers,k));
+  const required=["problem","team"];
+  if(idxs.problem<0) throw new Error("Could not identify a problem / issue-description column in the selected sheet.");
+  const hasSubcategory=idxs.subcategory>=0, hasIssueGroup=idxs.issueGroup>=0;
+  const rawDataRows=rows.filter(r=>r.some(v=>v!==null&&v!==undefined&&String(v).trim()!==""));
+  const all=rawDataRows.map(r=>mapRow(r,headers,idxs));
+  const records=all.filter(r=>isAvrRecord(r,hasSubcategory,hasIssueGroup));
+  return {records,allCount:all.length,headers,rawDataRows,idxs,hasSubcategory,hasIssueGroup};
+}
+function groupCounts(records,key){
+  const m=new Map();
+  records.forEach(r=>{const k=clean(r[key]);m.set(k,(m.get(k)||0)+1)});
+  return [...m.entries()].sort((a,b)=>b[1]-a[1]);
+}
+function topRepeated(records){
+  const map=new Map();
+  records.forEach(r=>{
+    r.liftIds.forEach(id=>{
+      if(!map.has(id)) map.set(id,{id,count:0,projects:new Set(),dates:[]});
+      const x=map.get(id);x.count++;if(r.project!=="Not stated")x.projects.add(r.project);if(r.date)x.dates.push(r.date);
+    });
+  });
+  return [...map.values()].filter(x=>x.count>1).sort((a,b)=>b.count-a.count||a.id.localeCompare(b.id)).slice(0,12);
+}
+function monthlyCounts(records){
+  const m=new Map();
+  records.filter(r=>r.date).forEach(r=>{
+    const k=`${r.date.getFullYear()}-${String(r.date.getMonth()+1).padStart(2,"0")}`;
+    m.set(k,(m.get(k)||0)+1);
+  });
+  return [...m.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>{
+    const [y,mo]=k.split("-").map(Number);return {key:k,label:new Date(y,mo-1,1).toLocaleDateString("en-US",{month:"short",year:"numeric"}),count:v};
+  });
+}
+function buildReport(records, sourceName, fileName, allCount, headers, rawDataRows){
+  const categories=groupCounts(records,"issueGroup");
+  const statuses=groupCounts(records,"status");
+  const teams=groupCounts(records,"team");
+  const systems=groupCounts(records,"control");
+  const capacities=groupCounts(records,"capacity").filter(x=>x[0]!=="Not stated").sort((a,b)=>Number(a[0])-Number(b[0]));
+  const dates=records.map(r=>r.date).filter(Boolean).sort((a,b)=>a-b);
+  const missingStatus=records.filter(r=>r.status==="Not updated").length;
+  const solved=records.filter(r=>/^solved$/i.test(r.status)).length;
+  const observation=records.filter(r=>/observation/i.test(r.status)).length;
+  const repeatFlag=records.filter(r=>/^yes$/i.test(r.repeat)).length;
+  const feedbackDates=records.filter(r=>r.feedbackDate).length;
+  return {
+    records,sourceName,fileName,allCount,headers,rawDataRows,categories,statuses,teams,systems,capacities,
+    monthly:monthlyCounts(records),repeats:topRepeated(records),
+    startDate:dates[0]||null,endDate:dates[dates.length-1]||null,
+    missingStatus,solved,observation,repeatFlag,feedbackDates,
+    total:records.length
+  };
+}
+function makeFinding(title,text,type="info"){
+  const div=document.createElement("div");div.className="finding "+type;
+  const b=document.createElement("b");b.textContent=title;
+  const p=document.createElement("span");p.textContent=text;
+  div.append(b,p);return div;
+}
+function renderKpis(r){
+  const items=[
+    ["AVR records",r.total,`${r.allCount} non-empty rows in selected sheet`],
+    ["Share of source rows",r.allCount?`${(r.total/r.allCount*100).toFixed(1)}%`:"N/A","AVR-related rows identified"],
+    ["After Sales Service",countOf(r.teams,"After Sales Service"),"Records by reporting team"],
+    ["Commissioning",countOf(r.teams,"Commissioning"),"Records by reporting team"],
+    ["No status update",r.missingStatus,`${r.total?(r.missingStatus/r.total*100).toFixed(1):0}% of AVR records`],
+    ["Repeated flag = Yes",r.repeatFlag,"As recorded in the source form"]
+  ];
+  $("kpiGrid").innerHTML="";
+  items.forEach((x,i)=>{
+    const d=document.createElement("div");d.className="kpi"+(i===4&&r.missingStatus>0?" warning":"");
+    d.innerHTML=`<div class="label">${escapeHtml(x[0])}</div><div class="value">${escapeHtml(x[1])}</div><div class="hint">${escapeHtml(x[2])}</div>`;
+    $("kpiGrid").append(d);
+  });
+}
+function countOf(arr,key){const x=arr.find(a=>a[0]===key);return x?x[1]:0}
+function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function drawFallbackChart(canvas,labels,values){
+  const rect=canvas.getBoundingClientRect();
+  const width=Math.max(260,Math.floor(rect.width||canvas.parentElement.clientWidth||320));
+  const height=Math.max(180,Math.floor(rect.height||250));
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=width*dpr;canvas.height=height*dpr;
+  const ctx=canvas.getContext("2d");
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  const left=116,right=18,top=12,bottom=12;
+  const plotW=width-left-right;
+  const rowH=Math.max(24,(height-top-bottom)/Math.max(labels.length,1));
+  const max=Math.max(1,...values);
+  ctx.font="11px Segoe UI, Arial";
+  labels.forEach((label,i)=>{
+    const y=top+i*rowH;
+    const text=String(label).length>18?String(label).slice(0,17)+"…":String(label);
+    ctx.fillStyle="#526273";ctx.textAlign="right";ctx.fillText(text,left-8,y+rowH*.62);
+    const barW=Math.max(2,(Number(values[i]||0)/max)*plotW);
+    ctx.fillStyle="#1d7890";ctx.fillRect(left,y+rowH*.22,barW,Math.min(15,rowH*.55));
+    ctx.fillStyle="#233244";ctx.textAlign="left";ctx.fillText(String(values[i]||0),Math.min(width-20,left+barW+5),y+rowH*.62);
+  });
+}
+function makeChart(id,type,labels,values,label,opts={}){
+  if(chartRefs[id] && typeof chartRefs[id].destroy==="function") chartRefs[id].destroy();
+  const canvas=$(id);
+  if(!window.Chart){drawFallbackChart(canvas,labels,values);chartRefs[id]=null;return;}
+  chartRefs[id]=new window.Chart(canvas,{type,data:{labels,datasets:[{label,data:values,backgroundColor:opts.colors||["#1d7890","#20a39e","#5d9cec","#f0b44c","#8b7ab8","#6b9f75","#d97757"],borderColor:"#ffffff",borderWidth:type==="doughnut"?2:0,borderRadius:type==="bar"?5:0,maxBarThickness:34}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:type==="doughnut",position:"bottom",labels:{boxWidth:10,font:{size:10}}},tooltip:{enabled:true}},scales:type==="doughnut"?{}:{x:{grid:{display:false},ticks:{font:{size:9},maxRotation:35,minRotation:0}},y:{beginAtZero:true,ticks:{precision:0,font:{size:9}},grid:{color:"#edf1f5"}}},...opts.options}});
+}
+function renderCharts(r){
+  const palette=["#1d7890","#20a39e","#5d9cec","#f0b44c","#8b7ab8","#6b9f75","#d97757"];
+  makeChart("issueChart","bar",r.categories.map(x=>x[0]),r.categories.map(x=>x[1]),"Records",{colors:palette,options:{indexAxis:"y",plugins:{legend:{display:false}}}});
+  makeChart("monthlyChart","line",r.monthly.map(x=>x.label),r.monthly.map(x=>x.count),"Records",{colors:["#148b8a"],options:{plugins:{legend:{display:false}},elements:{line:{tension:.28},point:{radius:4}}}});
+  makeChart("statusChart","doughnut",r.statuses.map(x=>x[0]),r.statuses.map(x=>x[1]),"Records",{colors:["#d85c58","#1d9a68","#e6b34f","#5d9cec","#8b7ab8"]});
+  makeChart("teamChart","doughnut",r.teams.map(x=>x[0]),r.teams.map(x=>x[1]),"Records",{colors:["#1d7890","#20a39e","#f0b44c"]});
+  makeChart("systemChart","doughnut",r.systems.map(x=>x[0]),r.systems.map(x=>x[1]),"Records",{colors:["#1d7890","#5d9cec","#8b7ab8"]});
+  makeChart("capacityChart","bar",r.capacities.map(x=>String(x[0])),r.capacities.map(x=>x[1]),"Records",{colors:palette,options:{plugins:{legend:{display:false}}}});
+}
+function renderFindings(r){
+  const el=$("findings");el.innerHTML="";
+  const topCat=r.categories[0], topTeam=r.teams[0], topMonth=[...r.monthly].sort((a,b)=>b.count-a.count)[0];
+  if(topCat) el.append(makeFinding("Largest reported issue group",`${topCat[0]}: ${topCat[1]} records (${(topCat[1]/r.total*100).toFixed(1)}%).`));
+  if(r.missingStatus>0) el.append(makeFinding("Status tracking gap",`${r.missingStatus} of ${r.total} records (${(r.missingStatus/r.total*100).toFixed(1)}%) have no status entered. Update ownership and closure information.`,"critical"));
+  if(r.repeats.length) el.append(makeFinding("Repeated lift IDs detected",r.repeats.slice(0,3).map(x=>`${x.id} (${x.count})`).join("; ")+". Review linked reports at site level."));
+  if(topMonth) el.append(makeFinding("Peak reporting month",`${topMonth.label} has the highest count (${topMonth.count} records). This is a report-volume trend, not a failure rate.`));
+  if(topTeam) el.append(makeFinding("Largest reporting team",`${topTeam[0]} submitted ${topTeam[1]} records (${(topTeam[1]/r.total*100).toFixed(1)}%).`));
+  el.append(makeFinding("Interpretation limitation","Record counts do not establish failure rates or root causes. Installed base, operating hours and verified diagnostics are not available."));
+}
+function renderRepeats(r){
+  const body=$("repeatBody");body.innerHTML="";
+  if(!r.repeats.length){body.innerHTML='<tr><td colspan="5" class="empty-state">No repeated numeric lift IDs detected.</td></tr>';return}
+  r.repeats.forEach(x=>{
+    const dates=x.dates.sort((a,b)=>a-b).map(fmtDate).join(", ");
+    const tr=document.createElement("tr");
+    [x.id,x.count,[...x.projects].slice(0,3).join("; ")||"Not stated",dates,"Link records and verify whether the reports share one underlying issue."].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td)});
+    body.append(tr);
+  });
+}
+function buildActions(r){
+  const a=[];
+  if(r.missingStatus>0) a.push(["Immediate","Complete missing status updates",`Update the ${r.missingStatus} records with no status. Assign an owner, current status, feedback date, action taken, supporting evidence and next review / closure date.`]);
+  if(r.repeats.length) a.push(["High","Review repeated lift / site reports",`Review repeated lift IDs (${r.repeats.slice(0,5).map(x=>`${x.id} (${x.count})`).join(", ")}). Link the reports, confirm current operating condition and check whether the cases share a cause.`]);
+  if(countOf(r.categories,ISSUE.output)>0) a.push(["High","Investigate output, phase and stability complaints",`Review ${countOf(r.categories,ISSUE.output)} records in this group. Have qualified personnel capture input/output conditions, phase status, load, operating mode, fault indication and event timing against approved specifications.`]);
+  if(countOf(r.categories,ISSUE.component)>0) a.push(["High","Review PCB, card, coil and burn reports",`Review ${countOf(r.categories,ISSUE.component)} component-related reports. Preserve failed parts where available and compare model, serial / batch, installation conditions and site history before assigning root cause.`]);
+  if(countOf(r.categories,ISSUE.protection)>0) a.push(["Medium","Validate protection and connection reports",`Review ${countOf(r.categories,ISSUE.protection)} protection / breaker / neutral / connection reports against approved AVR specifications, wiring and installation requirements.`]);
+  if(countOf(r.categories,ISSUE.error)>0) a.push(["Medium","Confirm error-code definitions",`Verify the reported error-code meaning against the approved service manual and retain diagnostic evidence for each affected lift.`]);
+  a.push(["Process","Standardize the feedback form","Use consistent subcategory values and mandatory fields for lift ID, project, AVR model / serial, control system, input condition, fault code, symptom, verified root cause, corrective action, repeat flag, status owner and closure date."]);
+  return a;
+}
+function renderActions(r){
+  $("actionList").innerHTML="";
+  buildActions(r).forEach(x=>{
+    const div=document.createElement("div");div.className="action";
+    const p=document.createElement("span");p.className="priority "+x[0].toLowerCase();p.textContent=x[0];
+    const strong=document.createElement("strong");strong.textContent=x[1];
+    const desc=document.createElement("p");desc.textContent=x[2];
+    div.append(p,strong,desc);$("actionList").append(div);
+  });
+}
+function statusClass(s){return /^solved$/i.test(s)?"solved":/observation/i.test(s)?"observation":s==="Not updated"?"missing":""}
+function renderIncidentTable(r){
+  const body=$("incidentBody");body.innerHTML="";
+  const search=$("searchInput").value.toLowerCase().trim(), cat=$("categoryFilter").value, status=$("statusFilter").value;
+  const rows=r.records.filter(x=>{
+    const hay=[x.liftId,x.project,x.problem,x.feedback,x.team,x.control].join(" ").toLowerCase();
+    return (!search||hay.includes(search))&&(!cat||x.issueGroup===cat)&&(!status||x.status===status);
+  });
+  rows.forEach(x=>{
+    const tr=document.createElement("tr");
+    const vals=[fmtDate(x.date),x.liftId,x.project,x.team,x.control,x.capacity==="Not stated"?"Not stated":`${x.capacity} kg`,x.problem,x.issueGroup,x.status,x.repeat,x.feedback];
+    vals.forEach((v,i)=>{
+      const td=document.createElement("td");
+      if(i===8){const span=document.createElement("span");span.className="status "+statusClass(x.status);span.textContent=v;td.append(span)}
+      else td.textContent=v;
+      tr.append(td);
+    });
+    body.append(tr);
+  });
+  $("tableCount").textContent=`Showing ${rows.length} of ${r.total} AVR records.`;
+}
+function renderMethod(r,source){
+  $("methodNotes").innerHTML=`
+    <b>Source sheet:</b> ${escapeHtml(source)}<br>
+    <b>Selection:</b> Rows were selected using the AVR subcategory when available. If no subcategory column exists, the generator uses AVR-related issue descriptions or an existing incident-register structure.<br>
+    <b>Classification:</b> Issue groups are inferred from reported text using keyword rules, or retained from an existing issue-group column where one is present. Bangla and English keywords are supported for common issue patterns. Ambiguous text may require manual review.<br>
+    <b>Status:</b> Blank status fields are displayed as “Not updated”. This does not prove the underlying issue remains unresolved.<br>
+    <b>Repeated IDs:</b> Numeric lift IDs are extracted from the reported lift-ID field. Combined IDs may be counted individually. Non-numeric or inconsistent IDs may not be detected as repeats.<br>
+    <b>Limitations:</b> This report does not calculate failure rates or confirm engineering root causes. The workbook does not necessarily contain installed-base, operating-hour, diagnostic-measurement or verified-closure data. Technical inspection must follow approved company procedures and be performed by qualified personnel.`;
+}
+function renderReport(r,source){
+  currentReport=r;
+  $("reportArea").classList.remove("hidden");
+  $("sourcePill").textContent=`Source sheet: ${source}`;
+  $("recordPill").textContent=`${r.total} AVR records`;
+  $("datePill").textContent=`${fmtDate(r.startDate)} – ${fmtDate(r.endDate)}`;
+  renderKpis(r);renderFindings(r);renderCharts(r);renderRepeats(r);renderActions(r);renderMethod(r,source);
+  const cats=[...new Set(r.records.map(x=>x.issueGroup))], statuses=[...new Set(r.records.map(x=>x.status))];
+  $("categoryFilter").innerHTML='<option value="">All issue groups</option>'+cats.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
+  $("statusFilter").innerHTML='<option value="">All statuses</option>'+statuses.map(x=>`<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
+  renderIncidentTable(r);
+  $("exportBtn").disabled=false;$("exportBtn2").disabled=false;$("printBtn").disabled=false;
+  $("reportArea").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function showAlert(msg,type="error"){$("alert").className="alert show "+type;$("alert").textContent=msg}
+if(window.__avrLibrariesReady){
+  window.__avrLibrariesReady.then(libs=>{
+    const status=$("libraryStatus");
+    if(status){
+      status.textContent=libs.xlsx?`Excel reader ready${libs.exceljs?" · formatted export ready":" · compatibility export available"}`:"Excel libraries unavailable · check internet";
+      status.className="pill "+(libs.xlsx?"green":"");
+    }
+  });
+}
+async function handleFile(file){
+  if(!file)return;
+  $("alert").className="alert";
+  try{
+    if(window.__avrLibrariesReady) await window.__avrLibrariesReady;
+    if(!window.XLSX) throw new Error("The Excel reader could not load from the available CDN sources. Check your internet connection, disable any script-blocking extension for this file, then refresh and try again.");
+    const buf=await file.arrayBuffer();
+    const wb=XLSX.read(buf,{type:"array",cellDates:true,cellText:false});
+    const candidate=inspectWorkbook(wb);
+    if(!candidate) throw new Error("Could not find a data sheet with recognizable incident columns. Include fields such as Date of Incident, Concern Team, Project Lift ID, Sub-Category and Problem.");
+    const parsed=parseCandidate(candidate);
+    if(!parsed.records.length) throw new Error(`The selected sheet “${candidate.name}” was found, but no AVR-related records were identified. Check the Sub-Category values or issue-description column.`);
+    const report=buildReport(parsed.records,candidate.name,file.name,parsed.allCount,parsed.headers,parsed.rawDataRows);
+    $("fileMeta").classList.add("show");
+    $("fileMeta").textContent=`Loaded: ${file.name} · Selected sheet: ${candidate.name} · Source rows: ${parsed.allCount} · AVR records: ${report.total} · Header row: ${candidate.headerRow+1}`;
+    renderReport(report,candidate.name);
+    showAlert(`Report generated successfully from “${candidate.name}”. ${report.total} AVR-related records were identified.`, "info");
+  }catch(err){showAlert(err.message||"Unable to read this workbook.")}
+}
+$("fileInput").addEventListener("change",e=>handleFile(e.target.files[0]));
+$("dropzone").addEventListener("dragover",e=>{e.preventDefault();$("dropzone").classList.add("drag")});
+$("dropzone").addEventListener("dragleave",()=>$("dropzone").classList.remove("drag"));
+$("dropzone").addEventListener("drop",e=>{e.preventDefault();$("dropzone").classList.remove("drag");handleFile(e.dataTransfer.files[0])});
+$("replaceBtn").addEventListener("click",()=>$("fileInput").click());
+$("searchInput").addEventListener("input",()=>currentReport&&renderIncidentTable(currentReport));
+$("categoryFilter").addEventListener("change",()=>currentReport&&renderIncidentTable(currentReport));
+$("statusFilter").addEventListener("change",()=>currentReport&&renderIncidentTable(currentReport));
+$("exportBtn").addEventListener("click",exportExcel);
+$("exportBtn2").addEventListener("click",exportExcel);
+
+function excelHeader(ws,row,headers){
+  headers.forEach((h,i)=>{const c=ws.getCell(row,i+1);c.value=h;c.font={bold:true,color:{argb:"FFFFFFFF"},size:10};c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF173653"}};c.alignment={vertical:"middle",wrapText:true};c.border={bottom:{style:"medium",color:{argb:"FF148B8A"}}};});
+  ws.getRow(row).height=30;
+}
+function excelTitle(ws,title,subtitle,endCol){
+  ws.mergeCells(1,1,1,endCol);ws.getCell(1,1).value=title;ws.getCell(1,1).font={bold:true,size:19,color:{argb:"FFFFFFFF"}};ws.getCell(1,1).fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF173653"}};ws.getRow(1).height=34;
+  ws.mergeCells(2,1,2,endCol);ws.getCell(2,1).value=subtitle;ws.getCell(2,1).font={italic:true,size:10,color:{argb:"FF64748B"}};ws.getRow(2).height=22;
+}
+function styleBody(ws,start,end,cols){
+  for(let r=start;r<=end;r++){
+    ws.getRow(r).eachCell({includeEmpty:true},c=>{
+      c.font={name:"Aptos",size:9,color:{argb:"FF233244"}};
+      c.alignment={vertical:"top",wrapText:true};
+      c.border={bottom:{style:"hair",color:{argb:"FFDCE4EC"}}};
+      if(r%2===0)c.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFF5F8FA"}};
+    });
+  }
+}
+function downloadExcelBlob(blob,filename){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=filename;a.style.display="none";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+function exportWithSheetJS(r,filename){
+  if(!window.XLSX) throw new Error("The Excel read/write library is unavailable.");
+  const aoa=[];
+  const put=(row,col,value)=>{
+    while(aoa.length<row)aoa.push([]);
+    while(aoa[row-1].length<col)aoa[row-1].push(null);
+    aoa[row-1][col-1]=value;
+  };
+  put(1,1,"AVR FEEDBACK ANALYSIS");
+  put(2,1,"Breakdowns generated from the selected raw incident records.");
+  put(3,1,"ISSUE GROUP DISTRIBUTION");put(3,5,"MONTHLY INCIDENT RECORDS");put(3,8,"REPORTING TEAM");
+  ["Issue","Records","Share"].forEach((v,i)=>put(4,1+i,v));
+  ["Month","Quantity"].forEach((v,i)=>put(4,5+i,v));
+  ["Concern team","Records","Share"].forEach((v,i)=>put(4,8+i,v));
+  r.categories.forEach((x,i)=>[x[0],x[1],r.total?x[1]/r.total:0].forEach((v,j)=>put(5+i,1+j,v)));
+  r.monthly.forEach((x,i)=>[x.label,x.count].forEach((v,j)=>put(5+i,5+j,v)));
+  r.teams.forEach((x,i)=>[x[0],x[1],r.total?x[1]/r.total:0].forEach((v,j)=>put(5+i,8+j,v)));
+  const bottomTitle=Math.max(15,5+Math.max(r.categories.length,r.monthly.length,r.teams.length,1));
+  const bottomHeader=bottomTitle+1,bottomData=bottomHeader+1;
+  put(bottomTitle,1,"CONTROL SYSTEM");put(bottomTitle,5,"LIFT CAPACITY");put(bottomTitle,8,"RESOLUTION STATUS");
+  ["Controller","Records","Share"].forEach((v,i)=>put(bottomHeader,1+i,v));
+  ["Capacity (kg)","Records","Share"].forEach((v,i)=>put(bottomHeader,5+i,v));
+  ["Status","Records","Share"].forEach((v,i)=>put(bottomHeader,8+i,v));
+  r.systems.forEach((x,i)=>[x[0],x[1],r.total?x[1]/r.total:0].forEach((v,j)=>put(bottomData+i,1+j,v)));
+  r.capacities.forEach((x,i)=>[Number.isFinite(Number(x[0]))?Number(x[0]):x[0],x[1],r.total?x[1]/r.total:0].forEach((v,j)=>put(bottomData+i,5+j,v)));
+  r.statuses.forEach((x,i)=>[x[0],x[1],r.total?x[1]/r.total:0].forEach((v,j)=>put(bottomData+i,8+j,v)));
+  const analysis=XLSX.utils.aoa_to_sheet(aoa);
+  analysis["!cols"]=[{wch:38},{wch:14},{wch:14},{wch:3},{wch:29},{wch:14},{wch:14},{wch:34},{wch:14},{wch:14}];
+  analysis["!freeze"]={xSplit:0,ySplit:4};
+  const rawHeaders=(r.headers||[]).map((h,i)=>String(h??"").trim()||`Column ${i+1}`);
+  if(!rawHeaders.length)throw new Error("Could not identify source column headers for the Raw Data sheet.");
+  const rawAoa=[rawHeaders,...(r.rawDataRows||[])];
+  const raw=XLSX.utils.aoa_to_sheet(rawAoa);
+  raw["!cols"]=rawHeaders.map(h=>({wch:Math.min(42,Math.max(14,String(h).length+3))}));
+  raw["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,rawAoa.length-1),c:rawHeaders.length-1}})};
+  const book=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book,analysis,"Analysis");
+  XLSX.utils.book_append_sheet(book,raw,"Raw Data");
+  const out=XLSX.write(book,{bookType:"xlsx",type:"array",compression:true});
+  const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+  downloadExcelBlob(blob,filename);
+}
+async function exportWithExcelJS(r,filename){
+  const wb=new window.ExcelJS.Workbook();
+  wb.creator="AVR Site Feedback Report Generator";
+  wb.subject="AVR site feedback analysis";
+  wb.title="AVR Site Feedback Analysis";
+  wb.created=new Date();wb.modified=new Date();
+  const analysis=wb.addWorksheet("Analysis");
+  analysis.views=[{state:"frozen",ySplit:4}];
+  excelTitle(analysis,"AVR FEEDBACK ANALYSIS","Breakdowns generated from the selected raw incident records.",10);
+  const navy="FF173653",darkBlue="FF285A7D",pale="FFF3F6F8",line="FFD5DEE6";
+  function sectionTitle(row,col,text){
+    const c=analysis.getCell(row,col);c.value=text;
+    c.font={bold:true,size:11,color:{argb:darkBlue}};
+    c.alignment={vertical:"middle",horizontal:"left"};analysis.getRow(row).height=22;
+  }
+  function headerAt(row,startCol,headers){
+    headers.forEach((h,i)=>{
+      const c=analysis.getCell(row,startCol+i);c.value=h;
+      c.font={bold:true,color:{argb:"FFFFFFFF"},size:10};
+      c.fill={type:"pattern",pattern:"solid",fgColor:{argb:navy}};
+      c.alignment={vertical:"middle",horizontal:"left",wrapText:true};
+      c.border={bottom:{style:"medium",color:{argb:"FF148B8A"}}};
+    });analysis.getRow(row).height=27;
+  }
+  function tableRows(startRow,startCol,rows,shareColumnIndex=null){
+    rows.forEach((row,i)=>{
+      row.forEach((value,j)=>{
+        const c=analysis.getCell(startRow+i,startCol+j);c.value=value;
+        c.font={name:"Aptos",size:10,color:{argb:"FF233244"}};
+        c.alignment={vertical:"middle",horizontal:j===0?"left":"right",wrapText:true};
+        c.border={bottom:{style:"hair",color:{argb:line}}};
+        if(i%2===1)c.fill={type:"pattern",pattern:"solid",fgColor:{argb:pale}};
+        if(shareColumnIndex!==null&&j===shareColumnIndex)c.numFmt="0.0%";
+      });analysis.getRow(startRow+i).height=22;
+    });
+  }
+  const issueRows=r.categories.map(x=>[x[0],x[1],r.total?x[1]/r.total:0]);
+  const monthRows=r.monthly.map(x=>[x.label,x.count]);
+  const teamRows=r.teams.map(x=>[x[0],x[1],r.total?x[1]/r.total:0]);
+  const controllerRows=r.systems.map(x=>[x[0],x[1],r.total?x[1]/r.total:0]);
+  const capacityRows=r.capacities.map(x=>[Number.isFinite(Number(x[0]))?Number(x[0]):x[0],x[1],r.total?x[1]/r.total:0]);
+  const statusRows=r.statuses.map(x=>[x[0],x[1],r.total?x[1]/r.total:0]);
+  sectionTitle(3,1,"ISSUE GROUP DISTRIBUTION");sectionTitle(3,5,"MONTHLY INCIDENT RECORDS");sectionTitle(3,8,"REPORTING TEAM");
+  headerAt(4,1,["Issue","Records","Share"]);headerAt(4,5,["Month","Quantity"]);headerAt(4,8,["Concern team","Records","Share"]);
+  tableRows(5,1,issueRows,2);tableRows(5,5,monthRows);tableRows(5,8,teamRows,2);
+  const bottomTitle=Math.max(15,5+Math.max(issueRows.length,monthRows.length,teamRows.length,1));
+  const bottomHeader=bottomTitle+1,bottomData=bottomHeader+1;
+  sectionTitle(bottomTitle,1,"CONTROL SYSTEM");sectionTitle(bottomTitle,5,"LIFT CAPACITY");sectionTitle(bottomTitle,8,"RESOLUTION STATUS");
+  headerAt(bottomHeader,1,["Controller","Records","Share"]);
+  headerAt(bottomHeader,5,["Capacity (kg)","Records","Share"]);
+  headerAt(bottomHeader,8,["Status","Records","Share"]);
+  tableRows(bottomData,1,controllerRows,2);tableRows(bottomData,5,capacityRows,2);tableRows(bottomData,8,statusRows,2);
+  [38,14,14,3.5,29,14,14,34,14,14].forEach((w,i)=>analysis.getColumn(i+1).width=w);
+  analysis.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0};
+
+  const raw=wb.addWorksheet("Raw Data");
+  const rawHeaders=(r.headers||[]).map((h,i)=>String(h??"").trim()||`Column ${i+1}`);
+  if(!rawHeaders.length)throw new Error("Could not identify source column headers for the Raw Data sheet.");
+  rawHeaders.forEach((h,i)=>{
+    const c=raw.getCell(1,i+1);c.value=h;
+    c.font={bold:true,color:{argb:"FFFFFFFF"},size:10};
+    c.fill={type:"pattern",pattern:"solid",fgColor:{argb:navy}};
+    c.alignment={vertical:"middle",wrapText:true};
+    c.border={bottom:{style:"medium",color:{argb:"FF148B8A"}}};
+  });raw.getRow(1).height=30;
+  const rawRows=r.rawDataRows||[];
+  rawRows.forEach((values,i)=>{
+    rawHeaders.forEach((_,j)=>{
+      let value=values[j]===undefined?null:values[j];
+      if(value&&typeof value==="object"&&!(value instanceof Date))value=String(value);
+      const c=raw.getCell(i+2,j+1);c.value=value;
+      c.alignment={vertical:"top",wrapText:true};
+      c.border={bottom:{style:"hair",color:{argb:line}}};
+      if(i%2===1)c.fill={type:"pattern",pattern:"solid",fgColor:{argb:pale}};
+      if(value instanceof Date)c.numFmt="dd mmm yyyy";
+    });raw.getRow(i+2).height=36;
+  });
+  function colName(n){let out="";while(n){const rem=(n-1)%26;out=String.fromCharCode(65+rem)+out;n=Math.floor((n-1)/26);}return out;}
+  raw.autoFilter={from:"A1",to:`${colName(rawHeaders.length)}${Math.max(1,rawRows.length+1)}`};
+  raw.views=[{state:"frozen",ySplit:1}];
+  rawHeaders.forEach((h,i)=>{
+    let maxLen=String(h).length;
+    rawRows.slice(0,60).forEach(row=>{const v=row[i];if(v!==null&&v!==undefined)maxLen=Math.max(maxLen,v instanceof Date?12:String(v).length);});
+    raw.getColumn(i+1).width=Math.min(48,Math.max(14,Math.min(42,maxLen+2)));
+  });
+  raw.pageSetup={orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0};
+  const buffer=await wb.xlsx.writeBuffer();
+  downloadExcelBlob(new Blob([buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),filename);
+}
+async function exportExcel(){
+  if(!currentReport){showAlert("Upload a raw Excel file and generate the report first.");return;}
+  const buttons=[$("exportBtn"),$("exportBtn2")];
+  buttons.forEach(b=>{if(b)b.disabled=true;});
+  try{
+    if(window.__avrLibrariesReady)await window.__avrLibrariesReady;
+    const stamp=new Date().toISOString().slice(0,10).replace(/-/g,"");
+    const filename=`AVR_Site_Feedback_Report_${stamp}.xlsx`;
+    if(window.ExcelJS){
+      try{
+        await exportWithExcelJS(currentReport,filename);
+        showAlert("Excel report downloaded successfully. The workbook contains Analysis and Raw Data sheets.","info");
+        return;
+      }catch(excelError){
+        console.error("ExcelJS export failed; trying SheetJS fallback:",excelError);
+        if(!window.XLSX)throw excelError;
+        exportWithSheetJS(currentReport,filename);
+        showAlert("Excel report downloaded using the compatibility export. The two worksheets and data are included; some advanced formatting may be simplified. Details: "+(excelError.message||excelError),"info");
+        return;
+      }
+    }
+    if(window.XLSX){
+      exportWithSheetJS(currentReport,filename);
+      showAlert("Excel report downloaded using compatibility mode. The two worksheets and data are included; advanced formatting may be simplified.","info");
+      return;
+    }
+    throw new Error("Neither Excel export library could load. Check internet access or try another network, then refresh the page.");
+  }catch(err){
+    console.error("AVR Excel export failed:",err);
+    showAlert("Excel download failed: "+(err&&err.message?err.message:String(err))+". Please refresh the page and try again.");
+  }finally{
+    buttons.forEach(b=>{if(b)b.disabled=false;});
+  }
+}
+</script>
+</body>
+</html>
