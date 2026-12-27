@@ -78,5 +78,15 @@
     "icon": "🛠️",
     "iconImg": "",
     "passHash": ""
+  },
+  {
+    "title": "Mechanical R&I ERP",
+    "category": "Web",
+    "type": "link",
+    "file": "",
+    "url": "https://rusafi44305.github.io/liftrni/",
+    "icon": "🛠️",
+    "iconImg": "",
+    "passHash": ""
   }
 ]
