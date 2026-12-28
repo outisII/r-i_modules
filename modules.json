@@ -98,5 +98,15 @@
     "icon": "🛠️",
     "iconImg": "icons/1798357672751_Walton_logo_white.png",
     "passHash": "bef6f20f13a4b97408a9612bedc954ebe5b2ff9668a6eafac4f5bc2891ba2d68"
+  },
+  {
+    "title": "Report Tracker",
+    "category": "Report",
+    "type": "link",
+    "file": "",
+    "url": "https://docs.google.com/spreadsheets/d/1WAptW_nLvuEfwUohNl-6fyJggSZ44UWk72wHZH5pIdw/edit?usp=sharing",
+    "icon": "📂",
+    "iconImg": "",
+    "passHash": "bef6f20f13a4b97408a9612bedc954ebe5b2ff9668a6eafac4f5bc2891ba2d68"
   }
 ]
